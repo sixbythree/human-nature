@@ -1,0 +1,3 @@
+# Firebase web config: public by design, access is controlled by Firestore rules
+app/firebase-config.js:gcp-api-key:3
+original/firebase-config.js:gcp-api-key:3
