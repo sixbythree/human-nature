@@ -5,6 +5,7 @@ import { sceneFor } from "./scenery.js";
 import { normalize } from "./farm.js";
 import { PLANT_INFO } from "./plant-info.js";
 import * as show from "./show.js";
+import { createCharacter } from "./character.js";
 const SHOW = show.SHOW;
 
 const canvas = document.getElementById("field");
@@ -467,11 +468,48 @@ function setMirror(on) {
 setMirror(mirrorOn);
 $("mirror-toggle").addEventListener("click", () => setMirror(!mirrorOn));
 
+// ?mirror=character: the corner shows the visitor's 2D plant character, not the camera picture.
+const CHARACTER = new URLSearchParams(location.search).get("mirror") === "character";
+let cornerCharacter = null;
+let cornerLast = 0;
+// The same character, big in the sky: it is the sun when you make the sun, and cries the rain.
+let skyCharacter = null;
+let skyLast = 0;
+let gardenSad = 0;   // 0..1, how badly the garden is doing (weeds, dead and fruitless plants)
+
+function drawSkyCharacter(hy) {
+  if (!CHARACTER || !gestures) return;
+  skyCharacter ||= createCharacter({
+    video: $("video"), canvas, bodyPts: () => gestures.state.bodyPts, backdrop: false,
+    frame: (w, h) => ({ x: w / 2, y: hy + h * 0.03, unit: Math.min(w, h) * 0.36, follow: 0.3 }),
+  });
+  const now = performance.now() / 1000;
+  const dt = Math.min(0.1, skyLast ? now - skyLast : 0);
+  skyLast = now;
+  const live = field.plants.filter((p) => !p.cut);
+  const bad = live.length ? live.filter(isBad).length / live.length : 0;
+  gardenSad += (Math.max(0, Math.min(1, (bad - 0.3) / 0.25)) - gardenSad) * Math.min(1, dt * 0.5);
+  skyCharacter.setMood({ sun: env.sun, rain: env.rain, sad: gardenSad });
+  skyCharacter.draw(dt, W, H, env.time);
+}
+
 function drawMirror() {
   if (!mirrorOn || !gestures) return;
   const video = $("video");
   if (video.readyState < 2) return;
   const c = $("mirror");
+  if (CHARACTER) {
+    // Drawn at twice the size for a sharp picture on high-density screens.
+    if (c.width !== 600) { c.width = 600; c.height = 450; }
+    cornerCharacter ||= createCharacter({ video, canvas: c, bodyPts: () => gestures.state.bodyPts });
+    const now = performance.now() / 1000;
+    const dt = Math.min(0.1, cornerLast ? now - cornerLast : 0);
+    cornerLast = now;
+    const m = c.getContext("2d");
+    m.setTransform(2, 0, 0, 2, 0, 0);
+    cornerCharacter.draw(dt, 300, 225, now);
+    return;
+  }
   const m = c.getContext("2d");
   m.save();
   m.translate(c.width, 0);
@@ -561,8 +599,9 @@ function drawSky() {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, hy + 2);
 
-  // The sun comes out when you make an O.
-  if (sun > 0.01) {
+  // The sun comes out when you make an O. With the sky character there, it is the sun instead.
+  const characterSun = CHARACTER && skyCharacter && skyCharacter.present();
+  if (sun > 0.01 && !characterSun) {
     const sx = W * 0.5;
     const sy = hy * (0.75 - 0.45 * sun);
     const r = Math.min(W, H) * 0.07;
@@ -603,6 +642,8 @@ function drawSky() {
     ctx.ellipse(cx - r * 0.55, cy + r * 0.05, r * 0.5, r * 0.28, 0, 0, Math.PI * 2);
     ctx.fill();
   }
+
+  drawSkyCharacter(hy);
 
   // The far landscape for this farm.
   scene.drawBack(ctx, { W, H, hy, camX: field.camX, rain, sun, time: env.time, skyBottom });

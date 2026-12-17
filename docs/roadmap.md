@@ -5,10 +5,12 @@
 - EmailJS: service + template (`{{to_email}}`, `{{link}}`, `{{harvest}}`); paste IDs into `show-config.js`
 - Gemini: enable billing on a project you control; run `node tools/gemini-portrait.mjs` for timings; set the key on the show laptop with `?show&gemini=KEY`
 - Test gestures on the real camera with the `D` overlay; tune `TUNING` in `app/gestures.js`
+- Try `?show&mirror=character` on the real camera; decide if it becomes the show default
 - Delete visitor photos/visits from Firestore after the show
 
 ## Next
-- Live stylized webcam feed: test `~/GitHub/tools/rt-lcm` (radames Real-Time LCM / SD-Turbo) locally on the M1 Max, or on a rented Hugging Face GPU
+- Plant character: angry storm mood (wind, dark sky) and how visitors trigger it
+- Plant character: Gemini-designed art — model sheets in four moods, cut into parts and rigged as a cutout puppet
 - Art pass on the field and garden (AI-generated backdrop, restyled plants)
 - Gesture training (ml5 neuralNetwork on keypoints) if heuristics still miss
 - Short animated clip of the painted portrait (Veo) as a take-home extra

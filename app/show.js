@@ -7,6 +7,7 @@
 // nobody has been in view for a while. Operator keys: E ends the visit, N goes to the next person.
 
 import { createPlantFilter } from "./opening.js";
+import { createCharacter, newLook } from "./character.js";
 import { paint, geminiKey } from "./paint.js";
 import { SPECIES } from "./plants.js";
 import { FRUIT_NAMES } from "./farm.js";
@@ -114,6 +115,7 @@ function setStage(next) {
 
 function toOpening() {
   visit = freshVisit();
+  newLook();   // each visitor gets their own plant colour and flower
   seenFor = 0;
   countdown = -1;
   $("opening-title").textContent = "Step into the garden";
@@ -327,7 +329,9 @@ export async function begin(g, h = {}) {
   toOpening();
   $("opening-sub").textContent = "Waking up the garden…";
   try {
-    filter = await createPlantFilter({ video: $("video"), canvas: opening.canvas, bodyPts: () => gestures.state.bodyPts });
+    // ?mirror=character draws the visitor as a 2D plant character instead of the camera picture.
+    const mirrorOpts = { video: $("video"), canvas: opening.canvas, bodyPts: () => gestures.state.bodyPts };
+    filter = new URLSearchParams(location.search).get("mirror") === "character" ? createCharacter(mirrorOpts) : await createPlantFilter(mirrorOpts);
     $("opening-sub").textContent = "Stand where the camera can see you. The garden will paint you as one of its own.";
   } catch (e) {
     console.error("plant filter didn't load", e);
