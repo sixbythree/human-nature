@@ -13,6 +13,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
   <script src="firebase-config.js" defer></script>
+  <script src="show-config.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js" defer></script>
   <script type="module" src="script.js"></script>
 </head>
 <body data-mode="intro">
@@ -120,8 +123,13 @@
     <span id="info-kind" class="info-kind"></span>
     <strong id="info-name" class="info-name"></strong>
     <em id="info-latin" class="info-latin"></em>
+    <figure class="info-photo" id="info-photo" hidden>
+      <img id="info-img" alt="">
+      <figcaption id="info-credit"></figcaption>
+    </figure>
     <p id="info-status" class="info-status"></p>
     <p id="info-about" class="info-about"></p>
+    <p id="info-known" class="info-known"></p>
     <p id="info-hint" class="info-hint"></p>
   </div>
 
@@ -133,6 +141,54 @@
         <button id="resume" type="button">Keep going</button>
       </div>
       <p class="fine">Press <kbd>Esc</kbd> to pause or keep going.</p>
+    </div>
+  </section>
+
+  <!-- Winter Show (?show): the opening mirror, the visitor's harvest, and the goodbye screen. -->
+  <section id="show-opening" class="show-opening" hidden aria-labelledby="opening-title">
+    <canvas id="opening-canvas" class="opening-canvas" aria-label="You, from the camera, turned into a plant person"></canvas>
+    <div class="opening-text">
+      <p class="opening-kicker">The ITP Garden · grown together</p>
+      <h1 id="opening-title">Step into the garden</h1>
+      <p id="opening-sub">Stand where the camera can see you. The garden will paint you as one of its own.</p>
+    </div>
+    <p id="opening-count" class="opening-count" aria-live="polite"></p>
+    <p class="opening-fine">Your picture stays on this computer unless you choose to take it home at the end.</p>
+  </section>
+  <div id="show-flash" class="show-flash" aria-hidden="true"></div>
+
+  <aside id="visit-panel" class="visit-panel" hidden>
+    <span class="hud-label">Your harvest</span>
+    <strong id="visit-tally" class="visit-tally">Nothing yet.</strong>
+    <button id="done-button" class="done-button" type="button" data-dwell>I'm done <span class="fine">hover or click</span></button>
+  </aside>
+
+  <section id="show-goodbye" class="overlay show-goodbye" hidden aria-labelledby="goodbye-title">
+    <div class="panel goodbye-panel">
+      <div class="goodbye-picture">
+        <img id="goodbye-portrait" class="goodbye-portrait" alt="You as a plant person">
+        <p id="goodbye-painting" class="goodbye-painting" hidden>The garden is painting you… it'll appear here and on your take-home page.</p>
+      </div>
+      <div class="goodbye-text">
+        <h2 id="goodbye-title">Thank you for growing the garden</h2>
+        <div id="goodbye-haul" class="goodbye-haul"></div>
+        <div class="goodbye-take">
+          <div id="goodbye-qr" class="goodbye-qr"></div>
+          <div>
+            <p id="goodbye-link-state" class="goodbye-link-state"></p>
+            <p class="fine">Your portrait, your seeds, and real photos of every plant you grew.</p>
+            <form id="goodbye-email" class="goodbye-email" hidden>
+              <label for="email-input" class="fine">Or get the link by email</label>
+              <div class="email-row">
+                <input id="email-input" type="email" placeholder="you@example.com" autocomplete="off" required>
+                <button type="submit">Send</button>
+              </div>
+              <p id="email-state" class="fine" aria-live="polite"></p>
+            </form>
+          </div>
+        </div>
+        <div class="actions"><button id="next-button" type="button" data-dwell>Next person</button></div>
+      </div>
     </div>
   </section>
 

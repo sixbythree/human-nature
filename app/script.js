@@ -2,6 +2,10 @@ import { SPECIES, CROPS, WEEDS, RULES, createPlant, syncNextId, stepPlant, drawP
 import { createGestures, HAND_BONES, PALM } from "./gestures.js";
 import { PRICES, FRUIT_NAMES, LOCATIONS, locationById, newProfile, packPlants, unpackPlants, loadLocal, saveLocal, cloud, loadCloud, saveCloud } from "./farm.js";
 import { sceneFor } from "./scenery.js";
+import { normalize } from "./farm.js";
+import { PLANT_INFO } from "./plant-info.js";
+import * as show from "./show.js";
+const SHOW = show.SHOW;
 
 const canvas = document.getElementById("field");
 const ctx = canvas.getContext("2d");
@@ -118,7 +122,9 @@ function storeFarm() {
 
 function save() {
   storeFarm();
+  profile.savedAt = Date.now();
   saveLocal(profile);
+  if (SHOW) show.saveGarden(profile);
   cloudDirty = true;
 }
 
@@ -137,6 +143,15 @@ async function flushCloud() {
 }
 
 openFarm(profile.current);
+// The show's collective garden: if the cloud copy is newer (a crash, another computer), use it.
+if (SHOW) {
+  show.restoreGarden(profile.savedAt).then((p) => {
+    if (!p) return;
+    profile = normalize(p);
+    openFarm(profile.current);
+    renderInventory();
+  });
+}
 
 // ---------- projection ----------
 
@@ -218,6 +233,8 @@ function toast(text, tone = "") {
 let outWarned = 0;
 function takeSeed() {
   const kind = profile.selectedSeed;
+  // The collective garden never runs out of seed.
+  if (SHOW) { show.sowed(kind); return kind; }
   if (profile.seeds[kind] > 0) {
     profile.seeds[kind] -= 1;
     renderInventory();
@@ -281,6 +298,7 @@ function chop() {
   const sp = SPECIES[p.species];
   effects.push({ type: "slash", x: plantScreen(p).x, t: 0 });
   p.cut = { t: 0, dir: Math.random() < 0.5 ? -1 : 1 };
+  show.cut(p.species);
   hideInfo();
   if (p.dead) toast(`You cleared a dead ${sp.name.toLowerCase()}.`, "good");
   else if (sp.kind === "weed") toast(`You cut down ${a(sp.name.toLowerCase())}. Good.`, "good");
@@ -306,12 +324,21 @@ function renderInfo() {
   $("info-name").textContent = d.name;
   $("info-latin").textContent = d.latin;
   $("info-about").textContent = d.about;
+  const real = PLANT_INFO[infoPlant.species];
+  const photo = real?.photos[infoPlant.id % real.photos.length];
+  $("info-photo").hidden = !photo;
+  if (photo) {
+    $("info-img").src = photo.src;
+    $("info-img").alt = `A real ${d.name.toLowerCase()} plant`;
+    $("info-credit").textContent = `${photo.credit.replace(/, uploaded by .*/, "")} · iNaturalist`;
+  }
+  $("info-known").textContent = real ? real.knownFor : "";
   $("info-status").textContent = `${d.status} ${d.water}`.trim();
   $("info").dataset.bad = d.bad ? "true" : "false";
   $("info-kind").textContent = d.kind === "weed" ? "Weed" : d.bad ? "Cut it down" : "Crop";
   const keys = document.body.dataset.mode !== "camera";
   $("info-hint").textContent = keys ? "Press C to cut it down. Click again to close." : "Karate chop to cut it down. Pinch again to close.";
-  if (isRipe(infoPlant)) $("info-hint").textContent = keys ? "Click it again to pick the fruit." : "Pinch it again to pick the fruit.";
+  if (isRipe(infoPlant)) $("info-hint").textContent = keys ? "Click it again to pick the fruit." : "Pinch it, or move off and hover on it again, to pick the fruit.";
 }
 
 // Pinch (or click) a plant to select it and open its card; a ripe plant is picked as well.
@@ -324,6 +351,66 @@ function pinch(sx, sy) {
   showInfo(p);
 }
 
+// Hover to select (camera only): hold the hand cursor over a plant and a ring fills; when
+// it's full the plant is selected, as with a pinch. Add ?hover=off to the address to turn it off.
+const DWELL_TIME = 1.1;
+const dwellOn = !new URLSearchParams(location.search).has("hover") || new URLSearchParams(location.search).get("hover") !== "off";
+const dwell = { plant: null, t: 0, done: false };
+function updateDwell(dt, c, hover) {
+  const usable = dwellOn && show.playing() && gestures && c.visible && c.hand && !c.fist && !gestures.state.active && !seedPicker.open;
+  const target = usable ? hover : null;
+  if (target !== dwell.plant) { dwell.plant = target; dwell.t = 0; dwell.done = false; return; }
+  if (!target || dwell.done) return;
+  dwell.t += dt;
+  if (dwell.t >= DWELL_TIME) {
+    dwell.done = true;
+    if (isRipe(target)) pick(target);
+    if (infoPlant === target) renderInfo();
+    else showInfo(target);
+  }
+}
+function drawDwell(c) {
+  if (!dwell.plant || dwell.done || dwell.t < 0.15) return;
+  const k = Math.min(1, dwell.t / DWELL_TIME);
+  const x = c.x * W;
+  const y = c.y * H;
+  ctx.save();
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "rgba(255,255,255,0.35)";
+  ctx.beginPath();
+  ctx.arc(x, y, 22, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(255,255,255,0.95)";
+  ctx.beginPath();
+  ctx.arc(x, y, 22, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// The gesture check overlay: press D (or add ?debug) to see what the camera reads.
+let debugOn = new URLSearchParams(location.search).has("debug");
+function drawDebug() {
+  if (!debugOn || !gestures || !gestures.state.ready) return;
+  const st = gestures.state;
+  const d = st.debug;
+  const ago = d.lastEvent ? (performance.now() / 1000 - d.lastEvent.t).toFixed(1) : "-";
+  const lines = [
+    `body ${st.bodySeen ? "seen" : "NOT SEEN"} · hands ${st.handsSeen} · running: ${st.active || "nothing"}${d.quiet > 0 ? ` (quiet ${d.quiet.toFixed(1)}s)` : ""}`,
+    `sun: O ${d.o.o ? "YES" : "no"} · hands on head ${d.o.head ? "YES" : "no"} · held ${(d.oTime || 0).toFixed(2)}s${d.o.seen.length ? ` · can't see ${d.o.seen.join(", ")}` : ""}`,
+    `last gesture: ${d.lastEvent ? `${d.lastEvent.type}, ${ago}s ago` : "none yet"}`,
+    `hover to select: ${dwellOn ? "on" : "off"}`,
+  ];
+  ctx.save();
+  ctx.font = "600 15px ui-monospace, Menlo, monospace";
+  const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 24;
+  ctx.fillStyle = "rgba(0,0,0,0.65)";
+  ctx.fillRect(12, H - 22 * lines.length - 28, w, 22 * lines.length + 16);
+  ctx.fillStyle = "#fff";
+  lines.forEach((l, i) => ctx.fillText(l, 24, H - 22 * (lines.length - i) - 8));
+  ctx.restore();
+}
+
 function pick(p) {
   const got = harvest(p);
   if (!got) return;
@@ -331,6 +418,7 @@ function pick(p) {
   profile.fruit[p.species] += got.count;
   profile.seeds[p.species] += got.seeds;
   profile.harvests = (profile.harvests || 0) + 1;
+  show.harvest(p.species, got.count, got.seeds);
   const s = plantScreen(p);
   const names = FRUIT_NAMES[p.species];
   effects.push({ type: "float", x: s.x, y: s.top, t: 0, life: 1.4, text: `+${got.count} ${got.count === 1 ? names[0] : names[1]}`, color: sp.fruit.ripe });
@@ -340,7 +428,7 @@ function pick(p) {
 }
 
 function onGesture(type, data) {
-  if (paused) return;
+  if (paused || !show.playing()) return;
   if (type === "sun") return;
   if (type === "sow") sowAt(data.x * W, data.y * H);
   else if (type === "seedsOpen") openSeedPicker("gesture");
@@ -422,6 +510,7 @@ window.addEventListener("keydown", (e) => {
   if (modal) return;
   if (/^[1-7]$/.test(e.key) && !paused) { chooseSeed(CROPS[Number(e.key) - 1]); if (seedPicker.open) closeSeedPicker(false); e.preventDefault(); return; }
   if (e.key.toLowerCase() === "m" && !e.repeat && gestures) { setMirror(!mirrorOn); e.preventDefault(); return; }
+  if (e.key.toLowerCase() === "d" && !e.repeat && gestures) { debugOn = !debugOn; e.preventDefault(); return; }
   if (paused) return;
   if (e.target.closest && e.target.closest("button, input")) return;
   const k = e.key.toLowerCase();
@@ -854,6 +943,10 @@ function frame(nowMs) {
   drawEffects(dt);
   drawGhosts(dt);
   drawCursor(c, hover);
+  updateDwell(dt, c, hover);
+  drawDwell(c);
+  drawDebug();
+  show.frame(dt, c);
 
   // Rain falls.
   for (const d of drops) {
@@ -1298,8 +1391,11 @@ $("start-camera").addEventListener("click", async () => {
   });
   if (new URLSearchParams(location.search).has("debug")) window.humanNature = gestures;
   try {
+    const sunHint = () => toast("Make an O with your arms over your head, or put your hands on your head, to bring out the sun.");
+    // The opening screen goes up right away; the models finish loading behind it.
+    if (SHOW) show.begin(gestures, { onPlaying: () => { hideInfo(); toast("Welcome to the ITP garden. Everyone who visits grows it together.", "good"); setTimeout(sunHint, 4500); }, onOpening: hideInfo, onGoodbye: hideInfo });
     await gestures.start();
-    toast("Make an O with your arms over your head to bring out the sun.");
+    if (!SHOW) sunHint();
   } catch (err) {
     console.error(err);
     $("camera").hidden = true;
@@ -1333,3 +1429,6 @@ $("guide-toggle").addEventListener("click", () => {
 $("info-close").addEventListener("click", hideInfo);
 
 requestAnimationFrame(frame);
+
+// Show mode starts the camera by itself: the show computer has already been given permission.
+if (SHOW) $("start-camera").click();

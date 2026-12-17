@@ -98,13 +98,16 @@ export function unpackPlants(list) {
 
 // ---------- browser storage ----------
 
-const LOCAL_KEY = "human-nature-profile-v2";
+// The Winter Show (?show) keeps its collective garden apart from everyday saves.
+const SHOW_MODE = new URLSearchParams(location.search).has("show");
+const LOCAL_KEY = SHOW_MODE ? "human-nature-show-garden-v1" : "human-nature-profile-v2";
 const OLD_KEY = "human-nature-field-v1";
 
 export function loadLocal() {
   try {
     const raw = localStorage.getItem(LOCAL_KEY);
     if (raw) return normalize(JSON.parse(raw));
+    if (SHOW_MODE) return null;
     // The first version saved just one field. Bring it into the meadow.
     const old = JSON.parse(localStorage.getItem(OLD_KEY) || "null");
     if (old && Array.isArray(old.plants) && old.plants.length) {

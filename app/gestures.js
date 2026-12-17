@@ -2,6 +2,7 @@
 //
 // Gestures:
 //   O       both arms up over your head, hands together, elbows out   -> sun (held)
+//   or      both hands on top of your head, elbows out to the sides   -> sun (held)
 //   rain    show the back of an open hand to the camera              -> rain (held)
 //   sow     shake an OK sign (thumb and index touching, other fingers out) -> seeds fall (held)
 //   chop    one flat hand swings down fast                            -> cut the selected plant
@@ -17,10 +18,11 @@ const ML5_SRC = "https://unpkg.com/ml5@1.4.0/dist/ml5.min.js";
 export const TUNING = {
   minConfidence: 0.3,
   oHold: 0.35,          // seconds the O must be held before the sun comes out
+  oGrace: 0.25,         // a missed frame or two while forming the O doesn't start the count again
   oRelease: 0.35,       // seconds without the O before the sun goes
   swingWindow: 0.45,    // seconds a chop can take
-  chopDistance: 0.9,    // shoulder widths a wrist must drop (body tracking)
-  otherArmStill: 1.0,   // the other wrist moves less than this, in shoulder widths
+  chopDistance: 0.7,    // shoulder widths a wrist must drop (body tracking)
+  otherArmStill: 1.6,   // the other wrist moves less than this, in shoulder widths
   handChopDrop: 2.2,    // hand sizes the hand must drop (hand tracking, for when you're close)
   handChopWindow: 0.35, // seconds that drop can take
   handChopMin: 0.15,    // …and at least this share of the camera's height (edge-on hands look small)
@@ -30,11 +32,11 @@ export const TUNING = {
   // Measured on real handPose output: open hands 1.22–1.37, a fist 0.66–0.80.
   curledBelow: 0.95,
   straightAbove: 1.1,
-  pinchOn: 0.42,        // thumb tip to index tip, in hand sizes (wrist to middle knuckle)
-  pinchOff: 0.62,
+  pinchOn: 0.5,        // thumb tip to index tip, in hand sizes (wrist to middle knuckle)
+  pinchOff: 0.72,
   // The OK sign does two things: held still it's a pinch, shaken it sows seeds.
-  pinchHold: 0.3,       // seconds the OK sign is held still before it counts as a pinch
-  pinchStill: 0.6,      // …moving less than this, in hand sizes
+  pinchHold: 0.2,       // seconds the OK sign is held still before it counts as a pinch
+  pinchStill: 0.9,      // …moving less than this, in hand sizes
   shakeWindow: 0.7,     // seconds looked at for a shake
   shakeStep: 0.15,      // hand sizes the hand must travel before turning back
   shakeTurns: 2,        // turns back and forth needed in that time
@@ -85,6 +87,8 @@ export function createGestures({ video, onEvent, onStatus, view }) {
     handsSeen: 0,
     hands: [],        // [{ pts: [{x,y}] (21, screen 0..1), pinch, fist, open, back, alpha }]
     oProgress: 0,
+    bodyPts: null,    // { name: { u, v } } mirrored camera points, while a body is in view
+    debug: { o: { seen: [], o: false, head: false }, lastChop: null, lastPinch: null },
   };
 
   let vw = 640;
@@ -155,6 +159,7 @@ export function createGestures({ video, onEvent, onStatus, view }) {
 
   function emit(type, data = {}) {
     flash = { text: type, until: now() + 0.9 };
+    state.debug.lastEvent = { type, t: now() };
     onEvent(type, data);
   }
 
@@ -163,7 +168,10 @@ export function createGestures({ video, onEvent, onStatus, view }) {
   function gotBody(results) {
     body = results && results[0] ? results[0] : null;
     bodyAt = now();
+    state.bodyPts = null;
     if (!body) return;
+    state.bodyPts = {};
+    for (const k of body.keypoints) if ((k.confidence ?? 0) >= TUNING.minConfidence) state.bodyPts[k.name] = mirror(k);
     const t = bodyAt;
     for (const side of ["left", "right"]) {
       const w = bodyPoint(`${side}_wrist`);
@@ -181,7 +189,7 @@ export function createGestures({ video, onEvent, onStatus, view }) {
     if (t - lastSwing < TUNING.swingCooldown || state.sun || oTime > 0 || t - sunEndedAt < 0.8) return false;
     if (active !== null && active !== "rain") return false;
     if (active === null && t < quietUntil) return false;
-    return !tracked.some((tr) => t - tr.t < 0.3 && (tr.fist || tr.pinchFired));
+    return !tracked.some((tr) => t - tr.t < 0.3 && tr.pinchFired);
   }
 
   function tryChop(t, x) {
@@ -223,7 +231,7 @@ export function createGestures({ video, onEvent, onStatus, view }) {
       if (b && b.range > TUNING.otherArmStill) continue;
       const { last, high } = a;
       const drop = (last.v - high.v) / sw;
-      if (drop > TUNING.chopDistance && high.t < last.t && high.v < shoulderV + 0.1 * sw && last.v > shoulderV + 0.15 * sw) {
+      if (drop > TUNING.chopDistance && high.t < last.t && high.v < shoulderV + 0.4 * sw && last.v > shoulderV + 0.15 * sw) {
         if (tryChop(t, clamp01(toScreen(last).x))) return;
       }
     }
@@ -242,15 +250,34 @@ export function createGestures({ video, onEvent, onStatus, view }) {
     const re = bodyPoint("right_elbow");
     const ls = bodyPoint("left_shoulder");
     const rs = bodyPoint("right_shoulder");
-    if (!lw || !rw || !le || !re || !ls || !rs) return false;
+    const dbg = state.debug.o;
+    dbg.seen = [["wrists", lw && rw], ["elbows", le && re], ["shoulders", ls && rs], ["nose", nose]].filter(([, ok]) => !ok).map(([n]) => n);
+    dbg.o = false;
+    dbg.head = false;
+    if (!le || !re || !ls || !rs) return false;
     const sw = Math.max(0.05, dist(ls, rs));
     const shoulderV = (ls.v + rs.v) / 2;
-    const top = nose ? nose.v : shoulderV - sw * 0.6;
-    const handsUp = lw.v < top && rw.v < top;
-    const handsTogether = dist(lw, rw) < sw * 0.9;
-    const elbowsUp = le.v < shoulderV && re.v < shoulderV;
     const elbowsOut = Math.abs(le.u - re.u) * aspect > sw * 1.05;
-    return handsUp && handsTogether && elbowsUp && elbowsOut;
+    // Wrists over the head often leave the top of the frame; elbows high and wide is
+    // enough when the wrists are lost but the elbows are well above the shoulders.
+    if (lw && rw) {
+      const top = nose ? nose.v : shoulderV - sw * 0.6;
+      const handsUp = lw.v < top && rw.v < top;
+      const handsTogether = dist(lw, rw) < sw * 1.0;
+      const elbowsUp = le.v < shoulderV && re.v < shoulderV;
+      dbg.o = handsUp && handsTogether && elbowsUp && elbowsOut;
+      // Hands on the head: both wrists by the head (above the shoulders, inside the elbows),
+      // elbows out to the sides and at least near shoulder height.
+      const cu = nose ? nose.u : (ls.u + rs.u) / 2;
+      const nearHead = (w) => w.v < shoulderV - sw * 0.15 && Math.abs(w.u - cu) * aspect < sw * 0.9;
+      const elbowsWide = Math.abs(le.u - re.u) * aspect > sw * 1.3;
+      const elbowsHigh = le.v < shoulderV + sw * 0.25 && re.v < shoulderV + sw * 0.25;
+      dbg.head = nearHead(lw) && nearHead(rw) && elbowsWide && elbowsHigh;
+    } else {
+      // No wrists: elbows clearly above the shoulders and out wide (arms raised in an O).
+      dbg.o = le.v < shoulderV - sw * 0.35 && re.v < shoulderV - sw * 0.35 && elbowsOut;
+    }
+    return dbg.o || dbg.head;
   }
 
   // ---------- hands ----------
@@ -443,6 +470,7 @@ export function createGestures({ video, onEvent, onStatus, view }) {
     const t = now();
     const bodyFresh = body && t - bodyAt < 0.6;
     state.bodySeen = !!bodyFresh;
+    if (!bodyFresh) state.bodyPts = null;
 
     // Sun: hold an O over your head.
     // The O wins over everything: forming it stops rain or a drag.
@@ -457,9 +485,9 @@ export function createGestures({ video, onEvent, onStatus, view }) {
         emit("sun", { on: true });
       }
     } else {
-      oTime = 0;
+      oMissing += dt;
+      if (!state.sun && oMissing > TUNING.oGrace) oTime = 0;
       if (state.sun) {
-        oMissing += dt;
         if (oMissing > TUNING.oRelease) {
           state.sun = false;
           sunEndedAt = t;
@@ -542,6 +570,8 @@ export function createGestures({ video, onEvent, onStatus, view }) {
       state.seedPick = null;
     }
     state.active = active;
+    state.debug.oTime = oTime;
+    state.debug.quiet = Math.max(0, quietUntil - t);
     state.backShown = active === "rain";
     state.rain += ((active === "rain" ? 1 : 0) - state.rain) * Math.min(1, dt * 2.5);
 
@@ -568,14 +598,15 @@ export function createGestures({ video, onEvent, onStatus, view }) {
     else if (active === "seeds") state.label = "Pointing: choose a seed";
     else if (active === "drag") state.label = "Fist: dragging";
     else if (t < flash.until) state.label = flash.text[0].toUpperCase() + flash.text.slice(1);
-    else if (oTime > 0) state.label = "Hold the O…";
+    else if (oTime > 0) state.label = "Hold it…";
     else if (bodyFresh || state.handsSeen) state.label = `Watching${state.handsSeen ? ` · ${state.handsSeen} hand${state.handsSeen > 1 ? "s" : ""}` : ""}`;
     else state.label = "Step into view";
   }
 
   async function start() {
     onStatus("Asking for the camera…");
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" }, audio: false });
+    // A sharper picture gives more pixels per hand when the player stands back, so fingers read better.
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio: false });
     video.srcObject = stream;
     await video.play();
     vw = video.videoWidth || 640;
@@ -589,7 +620,10 @@ export function createGestures({ video, onEvent, onStatus, view }) {
     await loadScript(ML5_SRC);
     // Without p5, ml5 returns a promise for each model.
     onStatus("Loading the body model…");
-    const bodyPose = await ml5.bodyPose("MoveNet", { modelType: "SINGLEPOSE_LIGHTNING", enableSmoothing: true });
+    // Thunder is the more accurate MoveNet. Add ?fast to the address on a slow computer.
+    // Smoothing is off: it lags fast moves and flattens chops; the hold timers absorb jitter.
+    const fast = new URLSearchParams(location.search).has("fast");
+    const bodyPose = await ml5.bodyPose("MoveNet", { modelType: fast ? "SINGLEPOSE_LIGHTNING" : "SINGLEPOSE_THUNDER", enableSmoothing: false });
     if (bodyPose.ready) await bodyPose.ready;
     onStatus("Loading the hand model…");
     const handPose = await ml5.handPose({ maxHands: 2, modelType: "full", flipped: false });
@@ -600,7 +634,7 @@ export function createGestures({ video, onEvent, onStatus, view }) {
     onStatus("");
   }
 
-  return { state, start, update };
+  return { state, start, update, size: () => ({ vw, vh }) };
 }
 
 // Bones of the hand, by keypoint index (wrist 0, thumb 1–4, index 5–8, middle 9–12, ring 13–16, pinky 17–20).
