@@ -1,0 +1,4 @@
+{
+  "firestore": { "rules": "firestore.rules", "database": "(default)", "location": "nam5" },
+  "auth": { "providers": { "anonymous": true } }
+}

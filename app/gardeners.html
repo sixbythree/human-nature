@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The gardeners — Human Nature</title>
+  <meta name="description" content="Everyone who grew the ITP garden at the Winter Show: their plant portraits and garden titles.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
+  <script src="show-config.js" defer></script>
+  <script type="module" src="gardeners.js"></script>
+  <style>
+    :root { --text: #1f2a1c; --muted: #5f6b58; --green: #3f7d3a; font-family: "Inter", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--text); background: #f4f2e8; line-height: 1.5; }
+    main { width: min(1200px, 100%); margin: 0 auto; padding: 1.8rem 1.1rem 4rem; }
+    .kicker { margin: 0; color: var(--muted); font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; }
+    h1 { margin: 0.3rem 0 0.4rem; font-family: "Caveat", cursive; font-weight: 700; line-height: 1; font-size: clamp(2.8rem, 9vw, 4.4rem); }
+    .lede { margin: 0 0 1.6rem; max-width: 40rem; color: var(--muted); }
+    .count { color: var(--text); font-weight: 600; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1.1rem; }
+    .gardener { display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; background: #fdfcf6; box-shadow: 0 8px 24px rgb(40 50 30 / 10%); color: inherit; text-decoration: none; transition: transform 0.2s ease, box-shadow 0.2s ease; }
+    .gardener:hover, .gardener:focus-visible { transform: translateY(-3px); box-shadow: 0 14px 30px rgb(40 50 30 / 16%); }
+    .gardener img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: rgb(31 42 28 / 8%); }
+    .gardener .noimg { aspect-ratio: 4 / 3; display: grid; place-items: center; background: #e5ecd9; font-size: 3rem; }
+    .gardener div { padding: 0.8rem 1rem 1rem; }
+    .gardener strong { display: block; font-family: "Caveat", cursive; font-size: 2rem; line-height: 1; }
+    .gardener p { margin: 0.35rem 0 0; font-size: 0.88rem; }
+    .gardener .who { margin-top: 0.55rem; color: var(--muted); font-size: 0.78rem; }
+    .gardener.new { animation: arrive 1.2s ease; }
+    @keyframes arrive { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .gardener, .gardener.new { transition: none; animation: none; } }
+    .state { color: var(--muted); }
+    footer { margin-top: 3rem; color: var(--muted); font-size: 0.78rem; }
+    footer a { color: var(--green); }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="kicker">Human Nature · The ITP Garden · Winter Show</p>
+    <h1>The gardeners</h1>
+    <p class="lede">Everyone who grew the garden at 370 Jay St, with the title the garden gave them. <span id="count" class="count"></span></p>
+    <p id="state" class="state">Finding the gardeners…</p>
+    <section id="grid" class="grid" aria-live="polite"></section>
+    <footer>Human Nature · ITP digi-garden · 370 Jay St, 4th floor · <a href="https://www.six-hq.com/">six-hq.com</a></footer>
+  </main>
+</body>
+</html>

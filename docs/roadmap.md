@@ -1,7 +1,8 @@
 # Roadmap
 
 ## Before / during the Winter Show (Dec 18–19, 2026)
-- Create own Firebase project; paste config into `app/show-config.js`; publish `firestore.rules`; enable Anonymous auth; add `sixbythree.github.io` to authorized domains
+- On site: press `H` with an average-height person to set the pointer height; tune `[` `]` hand distance; real-camera check of the practice round
+- Push the portfolio so six-hq.com/human-nature-gardeners goes live
 - EmailJS: service + template (`{{to_email}}`, `{{link}}`, `{{harvest}}`); paste IDs into `show-config.js`
 - Gemini: enable billing on a project you control; run `node tools/gemini-portrait.mjs` for timings; set the key on the show laptop with `?show&gemini=KEY`
 - Test the reworked gestures on the real camera with the `D` overlay (per-hand pose, finger bends, touch, tip-palm); tune `TUNING` in `app/gestures.js`
@@ -9,12 +10,11 @@
 - Delete visitor photos/visits from Firestore after the show
 - Restart `npm run dev` on the show laptop so the garden saves to disk
 - Real-camera check of the fan gust, finger-count pages (new counting), two thumbs up and the hand lock with people behind, visitor badge and bottom-of-screen pointing
-- Choose a plant-card variation from the canvas (A–E) and build it
 - Gesture pictures: put a Gemini key in `tools/.gemini-key`, run `node tools/gemini-art.mjs hands`, review on the card (G); rerun single ones (`hands sun rain`) until they're right
 
 ## Next
-- Take-home page at six-hq.com/human-nature: each visitor's portrait, garden title, harvest and cartoon (from `visits/{id}`), plus where to find Sammy
-- Hall of fame of recent visitors (portraits + titles) between visits or on the time-out card
+- Show the gardeners gallery on the opening screen between visits (recent portraits + titles)
+- Gallery moderation: hide a visit without deleting it
 - Plant discovery: a "what plant are you?" wheel each new visitor spins at the start (new species and families shipped in 1.4.0)
 - Plant character: angry storm mood (wind, dark sky) and how visitors trigger it
 - Plant character: generate the Garden Spirit with `tools/gemini-art.mjs character` (model sheet + calm/sunny/happy-rain/sad/asleep), then cut into parts and rig as a cutout puppet

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.7.0 — 2026-12-18
+
+- **The gardeners gallery** (`app/gardeners.html`, also at six-hq.com/human-nature-gardeners once the portfolio deploys): every visitor's portrait (painted when ready) and garden title, newest first, updating live as people finish. Each card opens that visitor's page.
+- **Visits are saved** to the show's own Firebase project (`human-nature-garden`): portrait, painted portrait, small thumbnails, garden title and why, first name, haul. Never an email. The goodbye QR opens the visitor's own page, which can download their card; the corner and time-out QRs open the gallery.
+- **Keep-your-picture form** on the show computer: a visitor types their name and email and their card (portrait, garden title, why) downloads; L downloads the list as CSV.
+- **Practice round** replaces the welcome guide: sun, rain, sow, pick, look and the time-out T, one at a time in the middle of the screen; a done card turns green, fades out, and the next fades in.
+- **Thumbs up**: works at any height (one thumb held 1 s or both 0.6 s starts a visit); ending needs both thumbs for 2 s and is ignored during practice. The opening says "Give two thumbs up to begin" on a bobbing yellow banner, "Waking up the garden…" until the hand model is ready.
+- **Portrait timing**: taken at the thumbs up, then retaken once with the sun or rain drawn in when the visitor holds either for a second.
+- **Hands**: the hand lock was replaced by a distance filter (hands too small/far back are ignored; `[` `]` tune it). The pointer adjusts for height by following the shoulders (`H` calibrates).
+- **Sun**: arms stretched out wide, or open hands wide close to the camera. Rain comes every time in show mode.
+- **Fist drag** keeps coasting when tracking drops for a moment.
+- **Time-out card**: two pages (gestures, helpers) that flip by themselves, no finger-count paging, timer bar.
+- **Plant card**: hero layout (option C) with sun and rain clock tiles.
+- **Red arrows** at the screen edge point to pests on plants off screen.
+- **Opening**: follows the visitor's face (zoom and slide); "connect with me" QR on the junk shelf.
+- Goodbye screen waits for Enter, Space, N or Next; "Anyone there?" banner before a visit times out.
+
 ## 1.6.0 — 2026-12-18
 
 - **Opening screen: a window onto the garden from ITP's floor.** A drawn room on the 4th floor of 370 Jay St (ceiling, window frames, a junk shelf, a table with a laptop and breadboard, a plant) looks out on rooftops, a hill, the fence, beds and trees under a sky with clouds. The sign says "Welcome to the ITP digi-garden".

@@ -41,16 +41,24 @@ Version 1.4.0 · updated 2026-12-18
 - [x] Head editor (`app/head-fit.html` → `characters/head-fit.json`, saved via `POST /api/head-fit`); Sammy fitted all 17 front heads; walking left/right mirrors the whole figure
 - [x] Earring removed from DJ's and Tianyi's head art (only Sammy has it)
 - [x] Live stylized feed tested and dropped: rt-lcm SD-Turbo on the M1 Max was laggy and off-style; island-look filter also rejected; all downloads removed
+- [x] Firebase project `human-nature-garden` created via CLI (Firestore nam5, Anonymous auth, rules deployed); config in `show-config.js`; visits saved with thumbnails
+- [x] Gardeners gallery (`app/gardeners.html`), live; six-hq.com/human-nature-gardeners redirect added in portfolio `vercel.json`
+- [x] Take-home page shows garden title and downloads the card (`card.js`); goodbye QR → personal page, corner/time-out QR → gallery
+- [x] Keep-your-picture form on the show computer (name + email → card download; L → CSV)
+- [x] Practice round (centered cards, fade between steps) replaces the welcome guide
+- [x] Thumbs up at any height; ending needs both thumbs 2 s; ignored in practice; animated "Give two thumbs up to begin" banner
+- [x] Portrait at thumbs up, retaken with sun/rain; hand lock replaced by distance filter (`[` `]`); pointer follows shoulder height (`H`)
+- [x] Sun = arms stretched or open hands wide; rain always in show mode; fist drag coasts through tracking gaps
+- [x] Time-out card: two auto-flipping pages; plant card option C with clock tiles; red pest arrows; opening face follow; shelf QR
 
 ## In progress / blocked on accounts
-- [ ] Firebase config (own project) — blocks QR, take-home pages, garden backup
 - [ ] EmailJS IDs — blocks email option
 - [ ] Gemini billing — blocks painted portraits (free tier has 0 image quota)
 - [ ] Restart `npm run dev` so the disk-save server is running (the old `npx serve` doesn't save)
 - [ ] Live-camera test: fan gust, 1–4 finger pages (new counting), two thumbs up + hand lock with a crowd (`maxHands` 4 performance), visitor badge colours, pointing at the bottom of the screen
-- [ ] Decide: Firebase cloud copy of the ITP garden now or after the show (enables a view-only ITP field later and saving visits to claim)
-- [ ] Pick a plant-card variation (canvas A–E) and build it
-- [ ] Build the take-home page at six-hq.com/human-nature (`?v=<visit id>`: portrait, title, harvest, contact)
+- [ ] Deploy portfolio so six-hq.com/human-nature-gardeners redirect goes live
+- [ ] Calibrate height (`H`) and hand distance (`[` `]`) on site; real-camera test of practice round and thumbs up
+- [ ] Delete visits from Firestore after the show if wanted (console or `firebase firestore:delete`)
 - [ ] Live-camera gesture test with real people — especially the new pose classifier; tune thresholds at the top of `app/gestures.js` from the `D` numbers
 
 ## Not started

@@ -1,6 +1,6 @@
 // Drawn hands in the garden's own style (flat cream shapes with an ink outline), for the
 // gestures card's little animations and for the pictures that stand in for the tracked hands
-// while you pray for rain or spread your hands as rays.
+// while you pray for rain or stretch your hands out for the sun.
 //
 // drawHand works in "palm units": the palm is about 1 wide and 1 tall, the wrist at (0, 0)
 // and the fingers pointing up (-y). A right hand (as you see your own, palm out, in a mirror)
@@ -252,6 +252,7 @@ const H = 140;
 const loop = (t, len) => (t % len) / len;
 
 export const CARD_ANIMS = {
+  // Open hands stretching out and up, and the sun coming up.
   sun(ctx, t) {
     const p = loop(t, 3.2);
     const up = ease(p / 0.4);
@@ -431,6 +432,24 @@ export const CARD_ANIMS = {
     drawHand(ctx, { x: 74, y: lerp(150, 120, show), size: 30, angle: 0.3, side: "right", pose: blend(POSES.point, POSES.fist, shut) });
   },
 
+  // Two thumbs up, bobbing: how a visit finishes (and starts).
+  thumbs(ctx, t) {
+    const p = loop(t, 1.6);
+    const lift = Math.sin(p * Math.PI * 2) * 4;
+    drawThumbsUp(ctx, W / 2, 122 + lift, 40);
+  },
+  // Holding up one, two, three, four fingers in turn: how the card's pages turn.
+  fingers(ctx, t) {
+    const n = Math.floor(loop(t, 4.8) * 4);
+    const curl = [1, ...[0, 1, 2, 3].map((i) => (i <= n ? 0 : 1))];
+    drawHand(ctx, { x: W / 2 - 18, y: 128, size: 30, side: "right", pose: { curl, spread: 0.5 } });
+    ctx.save();
+    ctx.fillStyle = INK;
+    ctx.font = "700 44px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(String(n + 1), W / 2 + 52, 92);
+    ctx.restore();
+  },
   fist(ctx, t) {
     const p = loop(t, 1.8);
     const k = p < 0.5 ? ease(p / 0.3) : 1 - ease((p - 0.75) / 0.25);
@@ -444,6 +463,13 @@ export const CARD_ANIMS = {
     drawHand(ctx, { x: lerp(W / 2 + 70, W / 2 + 40, k), y: lerp(60, 42, k), size: 26, angle: -Math.PI / 2, side: "left", pose: POSES.flat });
   },
 };
+
+// Two thumbs up, wrists at (x, y) either side of the middle.
+const THUMB_UP = { curl: [0, 1, 1, 1, 1], spread: 0 };
+export function drawThumbsUp(ctx, x, y, size) {
+  drawHand(ctx, { x: x - size * 1.15, y, size, angle: 1.1, side: "right", pose: THUMB_UP });
+  drawHand(ctx, { x: x + size * 1.15, y, size, angle: -1.1, side: "left", pose: THUMB_UP });
+}
 
 // Two hands pressed together in prayer, wrists at (x, y). k from 0 (apart) to 1 (together).
 export function drawPray(ctx, x, y, size, k = 1, fill) {

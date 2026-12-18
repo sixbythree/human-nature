@@ -25,6 +25,10 @@
     h3 { margin: 0; font-size: 1.9rem; }
     .portrait { margin: 0; }
     .portrait img { display: block; width: 100%; border-radius: 16px; box-shadow: 0 12px 30px rgb(0 0 0 / 18%); }
+    .garden-title { margin: 1rem 0 0; padding: 1rem 1.3rem; border-radius: 18px; background: #fbe9c6; }
+    .garden-title span { font-size: 0.85rem; color: #5f6b58; }
+    .garden-title strong { display: block; font-family: "Caveat", cursive; font-size: 3rem; line-height: 1; margin-top: 0.2rem; }
+    .garden-title p { margin: 0.3rem 0 0; }
     .portrait a { display: inline-block; margin-top: 0.7rem; padding: 0.6rem 1.1rem; border-radius: 999px; background: var(--text); color: #fdfcf6; text-decoration: none; font-weight: 500; }
     .haul { font-size: 1.05rem; }
     .plant { margin: 0 0 1.4rem; padding: 1rem; border-radius: 16px; background: #fdfcf6; box-shadow: 0 6px 20px rgb(40 50 30 / 8%); }
@@ -54,8 +58,14 @@
     <figure id="portrait" class="portrait" hidden>
       <img id="portrait-img" alt="You as a plant person, from the Winter Show">
       <figcaption id="portrait-note" class="state" hidden>Your painted portrait is on its way. It will appear here by itself in a minute.</figcaption>
-      <a id="portrait-save" download="human-nature-portrait.jpg" href="#">Save your portrait</a>
+      <a id="portrait-save" download="human-nature-garden.jpg" href="#">Save your picture</a>
     </figure>
+    <div id="garden-title" class="garden-title" hidden>
+      <span>Your garden title</span>
+      <strong id="gt-name"></strong>
+      <p id="gt-why"></p>
+    </div>
+    <p class="links"><a href="gardeners.html">See every gardener and their garden title →</a></p>
     <div id="haul" class="haul"></div>
     <section id="yours-section" hidden>
       <h2>Your seeds</h2>

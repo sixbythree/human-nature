@@ -2,7 +2,7 @@
 //
 // Gestures:
 //   O       both arms up over your head, hands together, elbows out   -> sun (held)
-//   or      both open hands up and spread wide, like rays             -> sun (held)
+//   or      arms or open hands stretched out wide                      -> sun (held)
 //   rain    praying hands: palms together in front of your chest      -> rain (held)
 //   sow     an OK sign: thumb and index touching, the other three fingers up -> seeds fall (held)
 //   chop    one flat hand swings down fast                            -> cut the selected plant
@@ -33,6 +33,11 @@ export const TUNING = {
   swingWindow: 0.45,    // seconds a chop can take
   reachFrom: 0.4,       // screen height below which hands are stretched downward...
   reachStretch: 0.6,    // ...by this much, so the bottom of the screen is easy to reach
+  // Height: the pointer follows where the person's shoulders sit in the camera, so a child and
+  // a tall adult reach the same parts of the screen with their hands at chest height.
+  heightRef: 0.42,      // shoulder line (share of camera height) the screen mapping was set for
+  heightFollow: 0.85,   // how much of the difference from heightRef is made up
+  heightMax: 0.2,       // the most the mapping shifts (share of camera height)
   countHold: 0.4,       // seconds a finger count must lead before it flips the card's page
   countAgree: 0.7,      // …agreeing in this share of the frames in that time (jitter is fine)
   countReach: 1.3,      // a counted finger's tip reaches past its knuckle by this (fold ratio)
@@ -41,16 +46,17 @@ export const TUNING = {
   countBend: 110,       // …and bends less than this, in degrees
   countBendPinky: 125,
   // Two thumbs up ends the visit: both hands, thumb pointing up, the other fingers folded.
-  thumbsHold: 0.7,      // seconds both thumbs must be up
-  thumbReach: 0.55,     // thumb tip to its base, over the palm size (in the picture)
-  // Locked hands: a new reading is the same hand if its palm is this close to where the hand
-  // was (screen-height units; the circle grows while the hand is missing) and its size is
-  // within this ratio (bystanders further back have smaller hands).
-  lockNear: 0.18,
-  lockNearMax: 0.4,
-  lockGrow: 0.15,       // per second missing
-  lockSize: 1.7,
-  lockBody: 0.25,       // a body counts if one of its wrists is this close to a locked hand
+  thumbsHold: 0.6,      // seconds both thumbs must be up
+  thumbHoldOne: 1.0,    // to start, one thumb up held this long also counts (low hands: often only one is found)
+  thumbsEndHold: 2.0,   // to end a visit: both thumbs up, held this long (a short or one-thumb read ended visits by accident)
+  thumbReach: 0.4,      // thumb tip to its base, over the palm size (in the picture)
+  thumbUpright: 0.8,    // the thumb rises at least this much for each unit it leans sideways
+  thumbCurled: 1.35,    // a finger counts as folded for a thumbs-up under this fold (3D or picture)
+    // Show mode: hands further from the camera than this are ignored. It's the hand's size in
+  // the picture, wrist to middle knuckle, in screen heights (about 0.12 at arm's length from
+  // the camera, 0.04 at 2 m). Tune it live with [ and ].
+  handMinSize: 0.055,
+  handBehind: 0.5,      // …and hands under this share of the nearest hand's size (people behind)
   fanWindow: 1.1,       // seconds a fan (open hand waved side to side) is read over
   fanTurns: 3,          // direction changes needed for a fan
   fanReach: 0.5,        // hand sizes each sweep of the fan has to travel
@@ -89,16 +95,22 @@ export const TUNING = {
   palmHold: 0.5,        // seconds one open hand held still counts as a resting palm
   palmStill: 0.8,       // …moving less than this many hand sizes
   dupGap: 0.45,         // two hands found this close (hand sizes) are one hand found twice
-  dragLost: 0.4,        // seconds the dragging fist can vanish (blur, lost tracking) before the drag ends
+  dragLost: 0.8,        // seconds the dragging fist can vanish (blur, lost tracking) before the drag ends (the view coasts meanwhile)
   regrab: 0.3,          // a new fist this close (screen share) to where the old one was carries on the drag
   // Praying hands (rain), from body tracking: wrists this close together (shoulder widths),
   // held this long before the rain starts, and gone this long before it stops.
   prayGap: 0.55,
   prayHold: 0.3,
   prayRelease: 0.4,
-  // Sun rays: both wrists above the shoulders and at least this far apart (shoulder widths).
-  raysSpread: 1.8,
-  // Up close, from the hands alone: two open hands this many hand sizes apart are rays,
+  // Sun: arms stretched out. Each wrist this many shoulder widths from its shoulder, the arm
+  // this straight (shoulder-to-wrist over upper arm plus forearm), the wrist no lower than
+  // this many shoulder widths below the shoulders, and the wrists this far apart.
+  stretchReach: 1.15,
+  stretchStraight: 0.85,
+  stretchLow: 0.5,
+  stretchSpread: 2.6,
+  raysSpread: 1.8,      // or: both wrists above the shoulders, open hands, this far apart
+  // Up close, from the hands alone: two open hands this many hand sizes apart are the sun,
   // and two upright hands with palms this close are praying.
   raysHandSpread: 3.2,
   prayHandGap: 1.3,
@@ -133,12 +145,12 @@ const dist = (a, b) => Math.hypot((a.u - b.u) * aspect, a.v - b.v);
 
 const FINGERS = ["index_finger", "middle_finger", "ring_finger", "pinky_finger"];
 
-// lockHands (the show): nobody's hands do anything until someone gives two thumbs up. Then
-// only those two hands are tracked (and the body only when its wrists match them) until
-// unlock(). Two thumbs up from the locked hands ends the shift ("thumbsUp"); from someone
-// new it starts one ("shiftStart").
+// lockHands (the show): nobody's hands do anything until someone gives two thumbs up, which
+// starts a shift ("shiftStart") until unlock(); thumbs up during a shift ends it
+// ("thumbsUp"). Only hands near the camera count (handMinSize), so people further back
+// can't start or play. (Locking onto one person's two hands lost a hand too often.)
 export function createGestures({ video, onEvent: deliver, onStatus, view, lockHands = false }) {
-  let lock = null;        // { slots: [{ palm, size, t }, { … }] } while someone's gardening
+  let lock = null;        // truthy while someone's shift is on
   let lockFree = false;   // operator override: every hand counts (testing without a lock)
   const gated = () => lockHands && !lock && !lockFree;
   const onEvent = (type, data) => { if (!gated()) deliver(type, data); };
@@ -153,6 +165,8 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     handsSeen: 0,
     hands: [],        // [{ pts: [{x,y}] (21, screen 0..1), pinch, fist, open, back, alpha }]
     oProgress: 0,
+    thumbsProgress: 0,
+    thumbsStarting: true,
     bodyPts: null,    // { name: { u, v } } mirrored camera points, while a body is in view
     debug: { o: { seen: [], o: false, rays: false }, pray: false, handRays: false, handPray: false, t: false, lastChop: null, lastPinch: null },
     art: null,        // { kind: "pray", at: {x,y} } or { kind: "rays", at: [{x,y},{x,y}] }, screen 0..1
@@ -163,6 +177,7 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
   let vh = 480;
   let body = null;
   let bodyAt = 0;
+  let shoulderSeenAt = 0;
   const wristHist = { left: [], right: [] };
   let oTime = 0;
   let oMissing = 0;
@@ -171,6 +186,9 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
   let tTime = 0;
   let tFired = false;
   let thumbsTime = 0, thumbsFired = false;
+  let lastHandsAt = 0, handGap = 0.05;
+  // Seconds a hand reading stays usable: the usual window, or longer when handPose is slow.
+  const keep = (base) => Math.max(base, handGap * 2.5);
   let pointHand = null;
   let raysAt = null, raysSeenAt = -10, prayAt = null;
   let sunEndedAt = -10;
@@ -212,7 +230,7 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
   function toScreen(p) {
     const { w, h } = view();
     const s = Math.max(w / (0.72 * vw), h / (0.8 * vh));
-    const y = (h / 2 + (p.v * vh - vh / 2) * s) / h;
+    const y = (h / 2 + ((p.v - heightShift()) * vh - vh / 2) * s) / h;
     return {
       x: (w / 2 + (p.u * vw - vw / 2) * s) / w,
       y: y > TUNING.reachFrom ? y + (y - TUNING.reachFrom) * TUNING.reachStretch : y,
@@ -249,31 +267,34 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
 
   // ---------- body ----------
 
-  // While locked, a body is only the gardener's if one of its wrists is near a locked hand
-  // (or, with the hands out of view, its shoulders are over where the hands last were).
-  function bodyIsGardener(b) {
-    if (!lock) return true;
-    const pts = {};
-    for (const k of b.keypoints) if ((k.confidence ?? 0) >= TUNING.minConfidence) pts[k.name] = mirror(k);
-    const wrists = [pts.left_wrist, pts.right_wrist].filter(Boolean);
-    if (wrists.some((w) => lock.slots.some((sl) => dist(w, sl.palm) < TUNING.lockBody))) return true;
-    if (!wrists.length && pts.left_shoulder && pts.right_shoulder) {
-      const mu = (pts.left_shoulder.u + pts.right_shoulder.u) / 2;
-      const hu = (lock.slots[0].palm.u + lock.slots[1].palm.u) / 2;
-      return Math.abs(mu - hu) * aspect < 0.35;
+  // Where this person's shoulders sit in the camera, eased so it doesn't wobble. Taller people
+  // have higher shoulders (smaller v); the pointer mapping moves with them (see toScreen).
+  function trackShoulders(t) {
+    const l = state.bodyPts?.left_shoulder;
+    const r = state.bodyPts?.right_shoulder;
+    if (!l || !r) {
+      if (t - shoulderSeenAt > 3) state.shoulderV = null; // gone: the next person starts fresh
+      return;
     }
-    return false;
+    const v = (l.v + r.v) / 2;
+    shoulderSeenAt = t;
+    state.shoulderV = state.shoulderV == null ? v : state.shoulderV + (v - state.shoulderV) * 0.06;
+  }
+  function heightShift() {
+    if (state.shoulderV == null) return 0;
+    const d = (state.shoulderV - TUNING.heightRef) * TUNING.heightFollow;
+    return Math.max(-TUNING.heightMax, Math.min(TUNING.heightMax, d));
   }
 
   function gotBody(results) {
     body = results && results[0] ? results[0] : null;
-    if (body && !bodyIsGardener(body)) body = null;
     bodyAt = now();
     state.bodyPts = null;
-    if (!body) return;
+    if (!body) { trackShoulders(bodyAt); return; }
     state.bodyPts = {};
     for (const k of body.keypoints) if ((k.confidence ?? 0) >= TUNING.minConfidence) state.bodyPts[k.name] = mirror(k);
     const t = bodyAt;
+    trackShoulders(t);
     for (const side of ["left", "right"]) {
       const w = bodyPoint(`${side}_wrist`);
       const h = wristHist[side];
@@ -365,16 +386,28 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
       const handsTogether = dist(lw, rw) < sw * 1.0;
       const elbowsUp = le.v < shoulderV && re.v < shoulderV;
       dbg.o = handsUp && handsTogether && elbowsUp && elbowsOut;
-      // Sun rays: both hands up above the shoulders and spread wide, fingers open. A hand the
-      // camera reads as closed (fist, pinch, pointing, OK) means it isn't the rays.
+      // The sun stretch: both arms stretched out away from the body, sideways or up, like a
+      // big morning stretch. Each arm reaches well past its shoulder and is fairly straight
+      // (shoulder to wrist nearly the length of the arm), the wrists aren't hanging down, and
+      // they're far apart. What the hands do doesn't matter.
+      const arm = (s, e, w) => {
+        const reach = dist(s, w);
+        const straight = reach / Math.max(1e-6, dist(s, e) + dist(e, w));
+        return reach > sw * TUNING.stretchReach && straight > TUNING.stretchStraight && w.v < shoulderV + sw * TUNING.stretchLow;
+      };
+      const wide = Math.abs(lw.u - rw.u) * aspect > sw * TUNING.stretchSpread;
+      // …or both hands raised above the shoulders and spread wide, open (a closed hand, like a
+      // fist or pointing, means it isn't the sun).
       const up = (w) => w.v < shoulderV - sw * 0.1;
       const spread = Math.abs(lw.u - rw.u) * aspect > sw * TUNING.raysSpread;
       const closed = tracked.some((tr) => now() - tr.t < 0.25 && ["fist", "pinch", "point", "ok"].includes(tr.pose));
-      dbg.rays = up(lw) && up(rw) && spread && !closed;
+      dbg.rays = (arm(ls, le, lw) && arm(rs, re, rw) && wide) || (up(lw) && up(rw) && spread && !closed);
       if (dbg.rays) { raysAt = [toScreen(lw), toScreen(rw)]; raysSeenAt = now(); }
     } else {
-      // No wrists: elbows clearly above the shoulders and out wide (arms raised in an O).
+      // No wrists (stretched past the edge of the picture, or raised in an O over the head):
+      // elbows out wide at shoulder height or above is the stretch; up high is the O.
       dbg.o = le.v < shoulderV - sw * 0.35 && re.v < shoulderV - sw * 0.35 && elbowsOut;
+      dbg.rays = !dbg.o && Math.abs(le.u - re.u) * aspect > sw * 1.9 && le.v < shoulderV + sw * 0.3 && re.v < shoulderV + sw * 0.3;
     }
     return dbg.o || dbg.rays;
   }
@@ -401,12 +434,7 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
   // ---------- two-handed poses, from the hands alone ----------
 
   const freshHands = () => tracked.filter((tr) => !tr.lost && now() - tr.t < 0.25);
-  // Which way a hand points, wrist to middle fingertip, in screen-shaped units (y down).
-  const handDir = (info) => ({ x: (info.pts[12].u - info.pts[0].u) * aspect, y: info.pts[12].v - info.pts[0].v });
-  const upright = (info) => { const d = handDir(info); return d.y < 0 && Math.abs(d.x) < -d.y * 0.6; };
-  const across = (info) => { const d = handDir(info); return Math.abs(d.y) < Math.abs(d.x) * 0.6; };
-
-  // Up close: two open hands, fingers up, held wide apart.
+  // Up close: two open hands, fingers up, stretched wide apart: the sun.
   function checkHandRays() {
     state.debug.handRays = false;
     const hs = freshHands();
@@ -420,6 +448,13 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     if (state.debug.handRays) { raysAt = [toScreen(a.info.palm), toScreen(b.info.palm)]; raysSeenAt = now(); }
     return state.debug.handRays;
   }
+
+  // Which way a hand points, wrist to middle fingertip, in screen-shaped units (y down).
+  const handDir = (info) => ({ x: (info.pts[12].u - info.pts[0].u) * aspect, y: info.pts[12].v - info.pts[0].v });
+  const upright = (info) => { const d = handDir(info); return d.y < 0 && Math.abs(d.x) < -d.y * 0.6; };
+  const across = (info) => { const d = handDir(info); return Math.abs(d.y) < Math.abs(d.x) * 0.6; };
+
+
 
   // Up close: two upright hands with their palms together.
   function checkHandPray() {
@@ -527,16 +562,28 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
       const maxBend = i === 3 ? TUNING.countBendPinky : TUNING.countBend;
       return r > minReach && r > most * TUNING.countShare && bend[i] < maxBend;
     });
-    // Thumb up: the four fingers folded, the thumb reaching out and pointing up (v grows
-    // downward), its tip above every finger knuckle.
+    // Thumb up: at least three fingers folded (in 3D or in the picture: a sideways fist fools
+    // the 3D guess), none held up, the thumb reaching out and pointing up (v grows downward),
+    // its tip above every finger knuckle. Kept loose on purpose: the strict version almost
+    // never fired at the show.
     const palm2 = Math.max(1e-6, d2(0, 9));
     const tdx = pts[4].u - pts[2].u;
     const tdy = pts[2].v - pts[4].v;
-    const knuckleTop = Math.min(pts[5].v, pts[9].v, pts[13].v, pts[17].v);
-    const thumbUp = tucked.filter(Boolean).length >= 3 && !up.some(Boolean)
-      && d2(4, 2) / palm2 > TUNING.thumbReach && tdy > Math.abs(tdx) * aspect * 1.2
-      && pts[4].v < knuckleTop - 0.15 * palm2;
-    return { pts, size, bend, fingers, straight, curled, touch, tipPalm, fold3, fold2, idxFold3, idxFold2, out, tucked, up, thumbUp, palm, pinchAt, facing: facing(hand, pts), has3D: !!hand.keypoints3D, score: hand.confidence ?? 1 };
+    const folded = f3.filter((v, i) => Math.min(v, f2[i]) < TUNING.thumbCurled).length;
+    // With the hands held low (chest or waist), the thumb often points partly at the camera:
+    // in the picture it looks short and leans. So the thumb counts as up if either the
+    // picture or the 3D reading (y down, like the picture) says so.
+    const thumbLen2 = d2(4, 2) / palm2;
+    const up2 = thumbLen2 > TUNING.thumbReach && tdy > Math.abs(tdx) * aspect * TUNING.thumbUpright;
+    const tv = sub(k3[4], k3[2]);
+    const thumbLen3 = len(tv) / palm3;
+    const up3 = !!hand.keypoints3D && thumbLen3 > TUNING.thumbReach && -tv.y > Math.hypot(tv.x, tv.z) * 0.7;
+    const thumbLen = Math.max(thumbLen2, thumbLen3);
+    // The tip above the index knuckle (the top one in a thumbs-up); it used to have to clear
+    // every knuckle, which a tilted, low hand rarely does.
+    const tipHigh = pts[4].v < pts[5].v;
+    const thumbUp = folded >= 3 && !up.some(Boolean) && (up2 || up3) && (tipHigh || up3);
+    return { pts, size, bend, fingers, straight, curled, touch, tipPalm, fold3, fold2, idxFold3, idxFold2, out, tucked, up, thumbUp, folded, thumbLen, palm, pinchAt, facing: facing(hand, pts), has3D: !!hand.keypoints3D, score: hand.confidence ?? 1 };
   }
 
   // One raw pose from one frame. `touching` has hysteresis, so it's passed in.
@@ -623,6 +670,12 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
   // Runs once per new handPose result.
   function gotHands(results) {
     const t = now();
+    // How often handPose answers. On the opening screen the mirror's cut-out model shares the
+    // GPU and it can drop to a few readings a second; the "is this hand still here" windows
+    // below stretch to match, or a thumbs-up was never fresh enough to count.
+    if (lastHandsAt) handGap += (Math.min(1, t - lastHandsAt) - handGap) * 0.2;
+    lastHandsAt = t;
+    state.handRate = handGap > 0 ? 1 / handGap : 0;
     // handPose sometimes finds the same hand twice; keep the surer one.
     const seen = [];
     for (const info of (results || []).filter((h) => h.keypoints && h.keypoints.length >= 21).map(readHand).sort((a, b) => b.score - a.score)) {
@@ -630,28 +683,17 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
       const dup = seen.some((o) => dist(o.palm, info.palm) < size * TUNING.dupGap && dist(o.pts[0], info.pts[0]) < size * TUNING.dupGap);
       if (!dup) seen.push(info);
     }
-    // Locked: keep only the readings that are the gardener's two hands, closest pairs first.
-    if (lock) {
-      const pairs = [];
-      for (const sl of lock.slots) {
-        const r = Math.min(TUNING.lockNearMax, TUNING.lockNear + TUNING.lockGrow * (t - sl.t));
-        for (const info of seen) {
-          const d = dist(sl.palm, info.palm);
-          const k = Math.max(info.size, sl.size) / Math.max(1e-6, Math.min(info.size, sl.size));
-          if (d < r && k < TUNING.lockSize) pairs.push({ sl, info, d });
-        }
-      }
-      pairs.sort((a, b) => a.d - b.d);
-      const kept = [];
-      const used = new Set();
-      for (const pr of pairs) {
-        if (used.has(pr.sl) || kept.includes(pr.info)) continue;
-        used.add(pr.sl);
-        kept.push(pr.info);
-        pr.sl.palm = pr.info.palm; pr.sl.size = pr.info.size; pr.sl.t = t;
-      }
+    // The show: only hands near the camera count. A hand's size in the picture (wrist to
+    // middle knuckle, in screen heights) says how far away it is, so hands smaller than
+    // handMinSize (too far back) are ignored, and so are hands much smaller than the nearest
+    // one in view (someone standing behind the player). handMinSize can be tuned live with
+    // [ and ] (see script.js); the D overlay shows each hand's size.
+    if (lockHands) {
+      const biggest = seen.reduce((m, h) => Math.max(m, h.size), 0);
+      state.farHands = seen.filter((h) => h.size < TUNING.handMinSize || h.size < biggest * TUNING.handBehind).length;
+      const near = seen.filter((h) => h.size >= TUNING.handMinSize && h.size >= biggest * TUNING.handBehind);
       seen.length = 0;
-      seen.push(...kept);
+      seen.push(...near);
     }
     const next = [];
     for (const info of seen) {
@@ -755,7 +797,13 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
         tr.openRun = raw === "fist" ? 0 : (raw !== "unclear" || fingerOut) ? tr.openRun + 1 : tr.openRun;
         if (tr.openRun >= TUNING.dragReleaseFrames) {
           endDrag(t);
+        } else if (raw === "fist" && tr.lastPalm && t - (tr.dragReadAt ?? t) > keep(0.15)) {
+          // Back after a gap: the view coasted meanwhile (script.js), so start measuring again
+          // from here instead of jumping by everything the hand did while it was unseen.
+          tr.lastPalm = info.palm;
+          tr.dragReadAt = t;
         } else if (raw === "fist" && tr.lastPalm) {
+          tr.dragReadAt = t;
           const a = TUNING.dragSmoothing;
           const sm = { u: tr.lastPalm.u + (info.palm.u - tr.lastPalm.u) * a, v: tr.lastPalm.v + (info.palm.v - tr.lastPalm.v) * a };
           const p0 = toScreen(tr.lastPalm);
@@ -766,6 +814,7 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
           if (moved) tr.lastPalm = sm;
         } else if (raw === "fist") {
           tr.lastPalm = info.palm;
+          tr.dragReadAt = t;
         }
       } else {
         tr.lastPalm = null;
@@ -792,7 +841,7 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
       next.push(tr);
     }
     // Keep unmatched hands for a moment so they fade instead of blinking out.
-    for (const tr of tracked) if (!next.includes(tr) && t - tr.t < TUNING.handTimeout) { tr.lost = true; next.push(tr); }
+    for (const tr of tracked) if (!next.includes(tr) && t - tr.t < keep(TUNING.handTimeout)) { tr.lost = true; next.push(tr); }
     tracked = next;
   }
 
@@ -828,8 +877,8 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     const tForming = tTime > 0;
 
     // Two thumbs up, from one person (two hands of about the same size, near each other):
-    // starts a shift (and locks onto those hands), or, from the locked hands, ends it.
-    const ups = tracked.filter((tr) => !tr.lost && t - tr.t < 0.25 && tr.info?.thumbUp);
+    // starts a shift, or, during one, ends it.
+    const ups = tracked.filter((tr) => t - tr.t < keep(0.25) && tr.info?.thumbUp);
     let pair = null;
     for (let i = 0; i < ups.length && !pair; i++) for (let j = i + 1; j < ups.length && !pair; j++) {
       const a = ups[i].info, b = ups[j].info;
@@ -837,28 +886,39 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
       if (k < 1.6 && dist(a.palm, b.palm) < 9 * Math.max(a.size, b.size)) pair = [ups[i], ups[j]];
     }
     const thumbs = pair ? 2 : ups.length;
-    if (pair) {
+    // Starting: two thumbs, or one held a little longer (with the hands held low the model
+    // often finds only one). Only hands near the camera are read at all (handMinSize), so
+    // someone walking past further back can't start a visit.
+    // Ending: both thumbs, held a good while, so a hand that only looks like a thumbs-up for a
+    // moment (a fist, a loose grip mid-gesture) can't end someone's visit.
+    const ending = !!lock;
+    const one = !pair && ups.length > 0 && !ending;
+    const need = ending ? TUNING.thumbsEndHold : pair ? TUNING.thumbsHold : TUNING.thumbHoldOne;
+    if (pair || one) {
       thumbsTime += dt;
-      if (thumbsTime > TUNING.thumbsHold && !thumbsFired) {
+      if (thumbsTime > need && !thumbsFired) {
         thumbsFired = true;
         if (active === "drag") endDrag(t);
         else if (active && active !== "sun" && active !== "rain") endActive(t, 0);
         if (lock) { flash = { text: "two thumbs up", until: t + 0.9 }; deliver("thumbsUp", {}); }
         else {
-          lock = { slots: pair.map((tr) => ({ palm: tr.info.palm, size: tr.info.size, t })) };
-          tracked = tracked.filter((tr) => pair.includes(tr));
+          lock = { since: t };
           state.locked = true;
           flash = { text: "two thumbs up", until: t + 0.9 };
           deliver("shiftStart", {});
         }
       }
     } else {
-      thumbsTime = Math.max(0, thumbsTime - dt);
+      // A dropped frame or two only eats into the hold slowly.
+      thumbsTime = Math.max(0, thumbsTime - dt * 0.5);
       if (thumbsTime === 0) thumbsFired = false;
     }
     state.debug.thumbs = thumbs;
+    // For the on-screen meter: how far along the thumbs-up hold is (0 when nobody's doing it).
+    state.thumbsProgress = thumbsFired ? 0 : Math.min(1, thumbsTime / need);
+    state.thumbsStarting = !lock;
 
-    // Sun: hold an O over your head, or spread your open hands like rays.
+    // Sun: stretch your arms or open hands out wide, or hold an O over your head.
     // The O wins over everything: forming it stops rain or a drag.
     const bodySun = bodyFresh && checkO();
     const handSun = !tForming && checkHandRays();
@@ -909,7 +969,7 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     }
 
     // Hands: smooth the points toward the latest sample and fade lost hands.
-    tracked = tracked.filter((tr) => t - tr.t < TUNING.handTimeout);
+    tracked = tracked.filter((tr) => t - tr.t < keep(TUNING.handTimeout));
     const k = Math.min(1, dt * 16);
     state.hands = tracked.map((tr) => {
       const target = screenHand(tr.info);
@@ -919,13 +979,13 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
       tr.alpha += ((fresh ? 1 : 0) - tr.alpha) * Math.min(1, dt * 8);
       return { pts: tr.smooth, pinch: tr.pinch, fist: tr.fist, open: tr.info.straight >= 3, back: false, facing: tr.info.facing, alpha: tr.alpha };
     });
-    state.handsSeen = tracked.filter((tr) => t - tr.t < 0.2).length;
+    state.handsSeen = tracked.filter((tr) => t - tr.t < keep(0.2)).length;
 
     // Sowing and fist drag: start only when free, and end when the hand lets go.
     const fresh = (tr) => t - tr.t < 0.25;
     // The drag survives the fist vanishing for a moment (a fast hand blurs); it ends when the
     // fingers open (in gotHands), or after dragLost without any sight of it.
-    if (active === "drag" && (!dragHand || t - dragHand.t > TUNING.dragLost)) endDrag(t);
+    if (active === "drag" && (!dragHand || t - dragHand.t > keep(TUNING.dragLost))) endDrag(t);
     if (active === "sow" && !(sowHand && tracked.includes(sowHand) && fresh(sowHand) && sowHand.ok)) endActive(t, TUNING.afterHeld);
     if (active === "point" && !(pointHand && tracked.includes(pointHand) && pointHand.point)) endActive(t, 0.15);
     if (active === "seeds" && !(seedHand && tracked.includes(seedHand) && seedHand.peace)) {
@@ -1050,7 +1110,7 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     state.dragEndedAt = dragEndedAt;
     // For the D overlay: what each hand reads as.
     state.debug.hands = tracked.filter((tr) => t - tr.t < 0.3).map((tr) => ({
-      pose: tr.pose, raw: tr.rawPose, bend: tr.info.bend, touch: tr.info.touch, tipPalm: tr.info.tipPalm, fold3: tr.info.fold3, fold2: tr.info.fold2, idxFold3: tr.info.idxFold3, idxFold2: tr.info.idxFold2, out: tr.info.out, has3D: tr.info.has3D,
+      pose: tr.pose, raw: tr.rawPose, bend: tr.info.bend, touch: tr.info.touch, tipPalm: tr.info.tipPalm, fold3: tr.info.fold3, fold2: tr.info.fold2, idxFold3: tr.info.idxFold3, idxFold2: tr.info.idxFold2, out: tr.info.out, size: tr.info.size, thumbUp: tr.info.thumbUp, folded: tr.info.folded, thumbLen: tr.info.thumbLen, has3D: tr.info.has3D,
     }));
 
     if (state.sun) state.label = "O: the sun is out";
@@ -1089,6 +1149,8 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     if (bodyPose.ready) await bodyPose.ready;
     onStatus("Loading the hand model…");
     // Up to four hands, so in a crowd the gardener's two aren't crowded out by bystanders'.
+    // Up to four hands, so the player's two aren't crowded out by people behind (who are then
+    // dropped by distance).
     const handPose = await ml5.handPose({ maxHands: lockHands ? 4 : 2, modelType: "full", flipped: false });
     if (handPose.ready) await handPose.ready;
     bodyPose.detectStart(video, gotBody);
@@ -1097,11 +1159,16 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     onStatus("");
   }
 
-  // Let go of the gardener's hands (their shift ended); the next two thumbs up locks on.
+  // The shift ended; the next two thumbs up starts one.
   function unlock() { lock = null; lockFree = false; state.locked = false; }
   // Operator testing: every hand counts until the next unlock().
   function freeAll() { lockFree = true; }
-  return { state, start, update, unlock, free: freeAll, locked: () => !!lock, size: () => ({ vw, vh }) };
+  // Live tuning of how far away a hand can be: returns the new limit.
+  function nearer(step) { TUNING.handMinSize = Math.max(0.01, Math.min(0.3, TUNING.handMinSize + step)); return TUNING.handMinSize; }
+  return { state, start, update, unlock, free: freeAll, locked: () => !!lock, size: () => ({ vw, vh }), nearer, handMinSize: () => TUNING.handMinSize,
+    // Height: set the reference shoulder line (the current person's, by default), and read it.
+    setHeightRef(v = state.shoulderV) { if (v != null) TUNING.heightRef = v; return TUNING.heightRef; },
+    height: () => ({ ref: TUNING.heightRef, shoulders: state.shoulderV, shift: heightShift() }) };
 }
 
 // Bones of the hand, by keypoint index (wrist 0, thumb 1–4, index 5–8, middle 9–12, ring 13–16, pinky 17–20).

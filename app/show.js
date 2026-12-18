@@ -4,8 +4,9 @@
 //   opening  the camera turns you into a plant person; hold still and your portrait is taken
 //   playing  you tend the shared garden; what you pick and the seeds you get back are yours
 //   goodbye  your portrait and harvest, a QR code to take them home, or an email link
-// The visit ends with the "I'm done" button (hover on it or click it), or by itself when
-// nobody has been in view for a while. Operator keys: E ends the visit, N goes to the next person,
+// The visit ends with a thumbs-up or the "I'm done" button (hover on it or click it), or by
+// itself when nobody has been in view for a while (an "Anyone there?" countdown shows first).
+// The goodbye screen stays up until "Next person" is pressed (click it, or Enter, Space or N). Operator keys: E ends the visit, N goes to the next person,
 // Shift+R clears the garden back to bare ground.
 
 import { createPlantFilter } from "./opening.js";
@@ -14,6 +15,8 @@ import { createCharacter, newLook } from "./character.js";
 import { paint, geminiKey } from "./paint.js";
 import { SPECIES } from "./plants.js";
 import { FRUIT_NAMES } from "./farm.js";
+import { drawThumbsUp } from "./hand-art.js";
+import { makeCard, download } from "./card.js";
 
 export const SHOW = !new URLSearchParams(location.search).has("classic");
 if (SHOW) document.body.dataset.show = "true";
@@ -26,11 +29,7 @@ let gestures = null;
 let filter = null;
 let stage = "off";        // off | opening | playing | goodbye
 let visit = null;
-let seenFor = 0;
 let goneFor = 0;
-let countdown = -1;
-let goodbyeLeft = 0;
-let goodbyeAt = 0;
 let time = 0;
 let opening = null;       // { canvas, ctx }
 let hooks = {};
@@ -47,6 +46,24 @@ async function db() {
   if (!auth.currentUser) await auth.signInAnonymously();
   fb = app.firestore();
   return fb;
+}
+
+// A small copy of a picture for the gardeners gallery, so the page stays quick with many visits.
+function thumbOf(src, width = 480) {
+  if (!src) return Promise.resolve("");
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas");
+      const k = Math.min(1, width / img.naturalWidth);
+      c.width = Math.round(img.naturalWidth * k);
+      c.height = Math.round(img.naturalHeight * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      resolve(c.toDataURL("image/jpeg", 0.78));
+    };
+    img.onerror = () => resolve("");
+    img.src = src;
+  });
 }
 
 function newId() {
@@ -101,15 +118,93 @@ export const playing = () => !SHOW || stage === "playing";
 export function act(kind, n = 1) { if (stage === "playing" && visit) visit.acts[kind] = (visit.acts[kind] || 0) + n; }
 // Two thumbs up (or the "I'm done" button) ends the visit.
 export function end() { toGoodbye(); }
-// Two thumbs up from someone new: their shift starts (the portrait countdown first). On the
-// goodbye screen it skips ahead to the next person once the last one has had a moment.
+// Two thumbs up from someone new: their picture is taken and their visit starts. It does
+// nothing on the goodbye screen, which stays until "Next person" is pressed.
 export function shiftStart() {
-  if (stage === "goodbye" && time - goodbyeAt > 5) toOpening(true);
-  if (stage === "opening") {
-    seenFor = Math.max(seenFor, 0.5);
-    $("opening-title").textContent = "You're part of the garden now";
-    $("opening-sub").textContent = "Hold still while the garden takes your picture…";
+  // The picture is taken right as the thumbs-up lands, and the garden starts.
+  if (stage === "opening") startVisit();
+}
+
+function startVisit() {
+  takePortrait("thumbs");
+  $("show-flash").animate([{ opacity: 0.9 }, { opacity: 0 }], { duration: 600, easing: "ease-out" });
+  toPlaying();
+}
+
+// ---------- the portrait ----------
+// The visitor's cut-out on the garden backdrop (the same mirror as the opening), taken when
+// they're doing something: as their thumbs-up starts the visit, then again the first time
+// they hold the sun or the rain gesture, which replaces it (with the sun or rain drawn in).
+// Gemini paints whichever is the latest.
+const ACTION_HOLD = 1.0;   // seconds the sun or rain gesture is held before its picture is taken
+let actionFor = 0;
+function takePortrait(kind) {
+  if (!filter || !visit) return;
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const cv = opening.canvas;
+  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const ctx = opening.ctx;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // Off the opening screen the mirror isn't running: draw one fresh frame (dt 1 settles the
+  // face-follow and the leaves straight away). On it, the frame on screen is current.
+  if (kind !== "thumbs") filter.draw(1, W, H, time);
+  if (kind === "sun") drawSunOn(ctx, W, H);
+  if (kind === "rain") drawRainOn(ctx, W, H);
+  visit.portrait = filter.snapshot();
+  visit.shot = kind;
+  startPainting(visit, filter.rawFrame());
+}
+
+// A warm sun in the top corner, its glow over everything.
+function drawSunOn(ctx, W, H) {
+  const x = W * 0.82, y = H * 0.16, r = H * 0.09;
+  ctx.save();
+  const g = ctx.createRadialGradient(x, y, r * 0.5, x, y, Math.max(W, H));
+  g.addColorStop(0, "rgba(255,214,90,0.55)");
+  g.addColorStop(0.35, "rgba(255,214,90,0.18)");
+  g.addColorStop(1, "rgba(255,214,90,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#f2b630";
+  ctx.lineWidth = r * 0.12;
+  ctx.lineCap = "round";
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(x + Math.cos(a) * r * 1.3, y + Math.sin(a) * r * 1.3);
+    ctx.lineTo(x + Math.cos(a) * r * 1.75, y + Math.sin(a) * r * 1.75);
+    ctx.stroke();
   }
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = "#ffcf4a";
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#26301f";
+  ctx.stroke();
+  ctx.restore();
+}
+
+// A grey sky and slanting rain over the picture.
+function drawRainOn(ctx, W, H) {
+  ctx.save();
+  ctx.fillStyle = "rgba(70,90,120,0.22)";
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(160,200,250,0.75)";
+  ctx.lineWidth = Math.max(1.5, H * 0.0025);
+  ctx.lineCap = "round";
+  const len = H * 0.04;
+  for (let i = 0; i < 220; i++) {
+    const x = Math.random() * W * 1.1;
+    const y = Math.random() * H;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - len * 0.25, y + len);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 // ---------- the visitor's garden title ----------
@@ -160,8 +255,57 @@ function renderTally() {
   el.textContent = fruit.length ? `${fruit.map(([s, n]) => fruitWords(s, n)).join(", ")} · ${seeds} seeds` : "Nothing yet. Pick something ripe.";
 }
 
+// ---------- name and email, for the final picture ----------
+// Typed on the show computer at any point in the visit (people often leave before the goodbye
+// screen). When the visit ends, their final picture (portrait, garden title, name) is saved
+// to this computer's Downloads folder, named with their name and email, to send them; it's
+// saved again once the painted portrait arrives. L downloads the list of everyone as a CSV.
+const KEEP_KEY = "human-nature-keep";
+const keepList = () => { try { return JSON.parse(localStorage.getItem(KEEP_KEY) || "[]"); } catch { return []; } };
+function resetKeepForm() {
+  $("keep-name").value = "";
+  $("keep-email").value = "";
+  $("keep-state").textContent = "";
+  $("keep-form").dataset.saved = "false";
+}
+function onKeepSubmit(e) {
+  e.preventDefault();
+  const name = $("keep-name").value.trim();
+  const email = $("keep-email").value.trim();
+  if (!visit || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $("keep-state").textContent = "That email doesn't look right. Try again?"; return; }
+  visit.contact = { name, email };
+  $("keep-form").dataset.saved = "true";
+  $("keep-state").textContent = `Saved. Your picture goes to ${email}.`;
+  document.activeElement?.blur();
+  // Already at the goodbye screen: save the picture now.
+  if (stage === "goodbye") keepPicture(visit);
+}
+async function keepPicture(v) {
+  if (!v.contact || !v.title) return;
+  const painted = !!v.painted;
+  if (v.kept === (painted ? "painted" : "plain") || v.kept === "painted") return;
+  v.kept = painted ? "painted" : "plain";
+  try {
+    const card = await makeCard({ portrait: v.painted || v.portrait, title: v.title, why: v.titleWhy, name: v.contact.name });
+    const safe = (t) => String(t || "").replace(/[\\/:*?"<>|]+/g, "").trim();
+    const file = `${safe(v.contact.name) || "visitor"} - ${safe(v.contact.email)} - ${safe(v.title)}${painted ? " (painted)" : ""}.jpg`;
+    download(card, file);
+    const list = keepList().filter((x) => x.visit !== v.id);
+    list.push({ visit: v.id, name: v.contact.name, email: v.contact.email, title: v.title, why: v.titleWhy, at: new Date().toISOString(), file, painted });
+    localStorage.setItem(KEEP_KEY, JSON.stringify(list));
+  } catch (e) { console.error("final picture not saved", e); v.kept = null; }
+}
+function downloadKeepList() {
+  const rows = [["name", "email", "garden title", "why", "when", "file"], ...keepList().map((x) => [x.name, x.email, x.title, x.why, x.at, x.file])];
+  const csv = rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+  download(`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`, `human-nature-pictures-${new Date().toISOString().slice(0, 10)}.csv`);
+}
+
 function setStage(next) {
   stage = next;
+  // The name and email box: in the visit panel while playing, on the goodbye screen after.
+  if (next === "goodbye") $("goodbye-email").after($("keep-form"));
+  else if (next === "playing") $("done-button").before($("keep-form"));
   document.body.dataset.stage = next;
   $("show-opening").hidden = next !== "opening";
   $("show-goodbye").hidden = next !== "goodbye";
@@ -170,17 +314,19 @@ function setStage(next) {
 
 // keepLock: a new gardener's two thumbs up brought us here, so their hands stay locked.
 let lockGone = 0;
+let wasReady = false;
 function resetOpeningText() {
   $("opening-title").textContent = "Welcome to the ITP digi-garden";
-  $("opening-sub").textContent = "Walk up to the window and give two thumbs up to start gardening.";
+  const ready = !!gestures?.state?.ready;
+  $("opening-sub").textContent = ready ? "Give two thumbs up to begin" : "Waking up the garden…";
+  $("opening-cta").dataset.ready = String(ready);
 }
 
 function toOpening(keepLock = false) {
   if (!keepLock) gestures?.unlock?.();
   visit = freshVisit();
+  resetKeepForm();
   newLook();   // each visitor gets their own plant colour and flower
-  seenFor = 0;
-  countdown = -1;
   resetOpeningText();
   $("opening-count").textContent = "";
   setStage("opening");
@@ -198,14 +344,20 @@ function toPlaying() {
 function startPainting(v, photo) {
   if (!photo || !geminiKey()) { v.paintFailed = true; return; }
   const t0 = performance.now();
+  // A later picture (the sun or rain one) replaces the thumbs-up one: only its painting counts.
+  const job = (v.paintJob = (v.paintJob || 0) + 1);
+  v.painted = null;
+  v.paintFailed = false;
   paint(photo, { model: cfg().geminiModel })
     .then((img) => {
+      if (v.paintJob !== job) return;
       v.painted = img;
       console.log(`portrait painted in ${((performance.now() - t0) / 1000).toFixed(1)}s`);
       onPainted(v);
     })
     .catch((e) => {
       console.error(e);
+      if (v.paintJob !== job) return;
       v.paintFailed = true;
       if (visit === v && stage === "goodbye") showPortrait(v);
     });
@@ -220,9 +372,11 @@ function showPortrait(v) {
 
 async function onPainted(v) {
   if (visit === v && stage === "goodbye") showPortrait(v);
+  // The painted portrait came after their picture was saved: save it again, painted.
+  if (v.contact && v.kept === "plain") keepPicture(v);
   // Already saved: add the painting to their take-home page (it updates by itself).
   if (v.saved) {
-    try { await (await db()).collection("visits").doc(v.id).update({ portraitPainted: v.painted }); }
+    try { await (await db()).collection("visits").doc(v.id).update({ portraitPainted: v.painted, thumbPainted: await thumbOf(v.painted) }); }
     catch (e) { console.error("painted portrait not saved", e); }
   }
 }
@@ -230,18 +384,19 @@ async function onPainted(v) {
 async function toGoodbye() {
   if (stage !== "playing") return;
   gestures?.unlock?.();      // the next person's two thumbs up locks on
-  goodbyeAt = time;
   setStage("goodbye");
   // Their cartoon (the character drawn from how they look), before the garden lets it go.
   $("goodbye-cartoon").hidden = !hooks.drawCartoon?.($("goodbye-cartoon"));
   hooks.onGoodbye?.();
-  goodbyeLeft = cfg().goodbyeFor || 90;
   const v = visit;
   showPortrait(v);
   const title = gardenTitle(v);
   $("goodbye-rank-name").textContent = title.name;
   $("goodbye-rank-why").textContent = title.why;
   v.title = title.name;
+  v.titleWhy = title.why;
+  // They left their name and email: save their final picture to this computer now.
+  keepPicture(v);
   const fruit = Object.entries(v.fruit).filter(([, n]) => n > 0);
   const seeds = Object.entries(v.seeds).filter(([, n]) => n > 0);
   $("goodbye-haul").innerHTML = fruit.length
@@ -260,15 +415,18 @@ async function toGoodbye() {
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       day: new Date().toISOString().slice(0, 10),
       portrait: v.portrait || "",
+      thumb: await thumbOf(v.portrait),
       fruit: v.fruit,
       seeds: v.seeds,
       sowed: v.sowed,
       cut: v.cut,
       title: v.title,
+      titleWhy: title.why,
+      name: v.contact?.name || "",
       acts: v.acts,
     });
     v.saved = true;
-    if (v.painted) await d.collection("visits").doc(v.id).update({ portraitPainted: v.painted });
+    if (v.painted) await d.collection("visits").doc(v.id).update({ portraitPainted: v.painted, thumbPainted: await thumbOf(v.painted) });
     if (visit !== v) return;
     $("goodbye-qr").innerHTML = qrSvg(url);
     $("goodbye-link-state").textContent = "Scan to take it home";
@@ -278,10 +436,18 @@ async function toGoodbye() {
     // find the garden and us.
     console.warn(e);
     if (visit !== v) return;
-    $("goodbye-qr").innerHTML = qrSvg(cfg().takeHomeBase);
-    $("goodbye-link-state").textContent = "Scan to find the garden and us";
+    $("goodbye-qr").innerHTML = qrSvg(cfg().gardenersUrl || cfg().takeHomeBase);
+    $("goodbye-link-state").textContent = "Scan to see every gardener";
     $("goodbye-email").hidden = true;
   }
+}
+
+// The "connect with me" QR code on the opening screen's junk shelf.
+function shelfQr() {
+  const svg = qrSvg(cfg().connectUrl);
+  if (!svg) return;
+  $("shelf-qr").setAttribute("href", `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
+  $("shelf-connect").setAttribute("visibility", "visible");
 }
 
 // A QR code as an SVG string (empty if the QR library hasn't loaded).
@@ -359,38 +525,48 @@ export function frame(dt, c) {
     // While the mirror is still loading (or if it failed), the window shows the view anyway.
     if (filter) filter.draw(dt, W, H, time);
     else drawWindowView(opening.ctx, W, H);
-    const body = !!st?.bodyPts?.left_shoulder && !!st?.bodyPts?.right_shoulder;
-    seenFor = body ? seenFor + dt : Math.max(0, seenFor - dt * 2);
-    // Someone locked on and then walked off: let go, so the next person can start.
+    // Until the hand model has loaded, a thumbs-up can't be read: say so instead of asking.
+    const ready = !!st?.ready;
+    if (ready !== wasReady) { wasReady = ready; resetOpeningText(); }
+    // Someone started (thumbs up is read) and walked off before the garden came up: let go.
     lockGone = gestures?.locked?.() && !someone ? lockGone + dt : 0;
-    if (lockGone > 6) { lockGone = 0; countdown = -1; gestures.unlock(); $("opening-count").textContent = ""; resetOpeningText(); }
-    // The countdown starts once someone has given two thumbs up (their hands are locked).
-    if (countdown < 0 && seenFor > 0.3 && gestures?.locked?.()) countdown = 3.99;
-    if (countdown >= 0) {
-      if (!body) { countdown = -1; $("opening-count").textContent = ""; resetOpeningText(); }
-      else {
-        countdown -= dt;
-        $("opening-title").textContent = "You're part of the garden now";
-        $("opening-sub").textContent = "Hold still while the garden takes your picture…";
-        $("opening-count").textContent = countdown > 0 ? String(Math.ceil(countdown - 0.99) || "") : "";
-        if (countdown <= 0) {
-          countdown = -1;
-          visit.portrait = filter ? filter.snapshot() : null;
-          startPainting(visit, filter ? filter.rawFrame() : null);
-          $("show-flash").animate([{ opacity: 0.9 }, { opacity: 0 }], { duration: 600, easing: "ease-out" });
-          toPlaying();
-        }
-      }
-    }
+    if (lockGone > 6) { lockGone = 0; gestures.unlock(); resetOpeningText(); }
   } else if (stage === "playing") {
+    // Their first sun or rain, held a moment: the portrait is retaken mid-gesture.
+    const action = st?.sun ? "sun" : st?.active === "rain" ? "rain" : null;
+    actionFor = action ? actionFor + dt : 0;
+    if (action && actionFor > ACTION_HOLD && visit && !["sun", "rain"].includes(visit.shot)) takePortrait(action);
     goneFor = someone ? 0 : goneFor + dt;
-    if (goneFor > (cfg().leaveAfter || 15)) toGoodbye();
-  } else if (stage === "goodbye") {
-    const typing = document.activeElement === $("email-input");
-    if (!typing) goodbyeLeft -= dt;
-    if (goodbyeLeft <= 0) toOpening();
+    const leaveAfter = cfg().leaveAfter || 15;
+    // After a few seconds with nobody in view, say so and count down, so it's clear why the
+    // garden is about to go back to the start.
+    const warn = goneFor > Math.min(4, leaveAfter / 3);
+    $("away-banner").hidden = !warn;
+    if (warn) $("away-text").textContent = `Going back to the start in ${Math.max(1, Math.ceil(leaveAfter - goneFor))}…`;
+    if (goneFor > leaveAfter) toGoodbye();
   }
+  // The goodbye screen stays until someone presses "Next person" (or N): no timer.
+  if (stage !== "playing") $("away-banner").hidden = true;
+  thumbsMeter(st);
   dwell(dt, c);
+}
+
+// While someone holds a thumbs-up, a meter at the top fills, so they know it's being read.
+let thumbsPicDrawn = false;
+function thumbsMeter(st) {
+  const k = st?.thumbsProgress || 0;
+  const starting = st?.thumbsStarting;
+  // Starting counts on the opening and goodbye screens; finishing only while playing.
+  const show = k > 0.08 && (starting ? stage === "opening" : stage === "playing" && !hooks.practicing?.());
+  $("thumbs-meter").hidden = !show;
+  if (!show) return;
+  if (!thumbsPicDrawn) {
+    const ctx = $("thumbs-pic").getContext("2d");
+    drawThumbsUp(ctx, 100, 126, 40);
+    thumbsPicDrawn = true;
+  }
+  $("thumbs-text").textContent = starting ? "Hold it… starting your visit" : "Keep both thumbs up to finish your visit…";
+  $("thumbs-fill").style.width = `${Math.round(k * 100)}%`;
 }
 
 // ---------- start ----------
@@ -405,19 +581,27 @@ export async function begin(g, h = {}) {
   $("done-button").addEventListener("click", () => toGoodbye());
   $("next-button").addEventListener("click", () => toOpening());
   $("goodbye-email").addEventListener("submit", sendEmail);
+  $("keep-form").addEventListener("submit", onKeepSubmit);
   window.addEventListener("keydown", (e) => {
     if (e.target.closest?.("input")) return;
     const k = e.key.toLowerCase();
     if (e.key === "R" && e.shiftKey) hooks.onRestart?.();
     else if (k === "e" && stage === "playing") toGoodbye();
     else if (k === "n") toOpening();
+    else if (k === "l") downloadKeepList();
+    // On the goodbye screen, Enter or Space is "Next person" (back to the start screen).
+    else if ((k === " " || e.key === "Enter") && stage === "goodbye" && !e.repeat) { e.preventDefault(); toOpening(); }
     else if (k === " " && stage === "opening") {
-      // Skip the wait; with nobody in view (operator testing), go straight into the garden,
-      // with every hand counting until the visit ends.
-      if (gestures?.state?.bodyPts?.left_shoulder && gestures?.locked?.()) seenFor = 3;
-      else { gestures?.free?.(); toPlaying(); }
+      // Start without the thumbs-up (operator testing): every hand counts until the visit ends.
+      gestures?.free?.();
+      startVisit();
     }
   });
+  // The two thumbs up drawn on the opening banner.
+  drawThumbsUp($("cta-thumbs").getContext("2d"), 100, 85, 42);
+  // The "connect with me" code on the junk shelf (the QR library may still be loading).
+  shelfQr();
+  window.addEventListener("load", shelfQr);
   toOpening();
   $("opening-sub").textContent = "Waking up the garden…";
   try {
@@ -425,7 +609,7 @@ export async function begin(g, h = {}) {
     // The plant mirror puts the visitor outside the ITP floor's window (see window-view.js).
     const mirrorOpts = { video: $("video"), canvas: opening.canvas, bodyPts: () => gestures.state.bodyPts, backdrop: drawWindowView };
     filter = new URLSearchParams(location.search).get("mirror") === "character" ? createCharacter(mirrorOpts) : await createPlantFilter(mirrorOpts);
-    $("opening-sub").textContent = "Walk up to the window and give two thumbs up to start gardening.";
+    resetOpeningText();
   } catch (e) {
     console.error("plant filter didn't load", e);
     $("opening-sub").textContent = "Stand where the camera can see you.";
@@ -437,6 +621,14 @@ export async function watchVisit(id, cb) {
   const d = await db();
   if (!d) throw new Error("not set up");
   return d.collection("visits").doc(id).onSnapshot((snap) => cb(snap.exists ? snap.data() : null), (e) => { console.error(e); cb(null); });
+}
+
+// The gardeners gallery: every visit, newest first, updating as people finish.
+export async function watchVisits(cb, limit = 300) {
+  const d = await db();
+  if (!d) throw new Error("not set up");
+  return d.collection("visits").orderBy("createdAt", "desc").limit(limit)
+    .onSnapshot((snap) => cb(snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }))), (e) => { console.error(e); cb(null); });
 }
 
 // The take-home page reads this too.

@@ -10,10 +10,17 @@ import { drawPicture, startCard, stopCard, ICONS } from "./hand-art.js";
 import { createCreatures } from "./creatures.js";
 import { createHelpers, FACES, ROSTER } from "./helpers.js";
 import { createSound } from "./sound.js";
+import { createPractice } from "./practice.js";
 
 // Sound: garden ambience, birds, music and gesture sounds. Browsers allow sound only after a
 // click or key press, so it starts on the first one. V mutes.
 const sound = createSound();
+// Each visit starts with a practice round of the gestures (see practice.js).
+const practice = createPractice({
+  $: (id) => document.getElementById(id),
+  sound,
+  onDone: () => { if (show.playing()) toast("You're ready! Make a T any time to see the gestures again. Thumbs up when you're done.", "good"); },
+});
 for (const ev of ["pointerdown", "keydown", "touchstart"]) window.addEventListener(ev, () => sound.start(), { passive: true });
 const SHOW = show.SHOW;
 
@@ -244,6 +251,59 @@ function plantScreen(p) {
   return { ...s, top, half: Math.max(14, s.unit * 0.22) };
 }
 
+// A red arrow at the edge of the screen for each pest eating a plant that's out of view,
+// pointing the way to it, at the plant's height. It pulses, and grows as you get closer.
+function drawPestArrows() {
+  if (!show.playing()) return;
+  const t = performance.now() / 1000;
+  for (const pest of creatures.pests) {
+    if (!pest.plant || pest.plant.cut || pest.plant.dead) continue;
+    const s = plantScreen(pest.plant);
+    const side = s.x < -10 ? -1 : s.x > W + 10 ? 1 : 0;
+    if (!side) continue;
+    const off = side < 0 ? -s.x : s.x - W;
+    const near = Math.max(0, 1 - off / W);
+    const r = 26 + 14 * near;
+    const pulse = 1 + 0.12 * Math.sin(t * 6);
+    const x = side < 0 ? 18 + r * 0.6 : W - 18 - r * 0.6;
+    const y = Math.min(H - 90, Math.max(110, (s.y + s.top) / 2));
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(side * pulse, pulse);
+    ctx.beginPath();
+    ctx.moveTo(r, 0);
+    ctx.lineTo(-r * 0.4, -r * 0.85);
+    ctx.lineTo(-r * 0.4, -r * 0.35);
+    ctx.lineTo(-r * 1.1, -r * 0.35);
+    ctx.lineTo(-r * 1.1, r * 0.35);
+    ctx.lineTo(-r * 0.4, r * 0.35);
+    ctx.lineTo(-r * 0.4, r * 0.85);
+    ctx.closePath();
+    ctx.fillStyle = "#e0352b";
+    ctx.shadowColor = "rgba(224,53,43,0.6)";
+    ctx.shadowBlur = 16;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 3;
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#26301f";
+    ctx.stroke();
+    ctx.restore();
+    // What it is, under the arrow.
+    ctx.save();
+    ctx.font = "700 15px Inter, system-ui, sans-serif";
+    ctx.textAlign = side < 0 ? "left" : "right";
+    ctx.fillStyle = "#fff";
+    ctx.strokeStyle = "rgba(38,48,31,0.85)";
+    ctx.lineWidth = 4;
+    const label = pest.kind === "beetle" ? "Beetle!" : "Caterpillar!";
+    const lx = side < 0 ? 14 : W - 14;
+    ctx.strokeText(label, lx, y + r + 22);
+    ctx.fillText(label, lx, y + r + 22);
+    ctx.restore();
+  }
+}
+
 function pickAt(px, py, maxDist = 110) {
   let best = null;
   let bestD = maxDist;
@@ -399,25 +459,28 @@ function renderInfo() {
   const d = describe(p);
   const card = $("info");
   setText("info-name", d.name);
-  setText("info-latin", d.latin);
-  setText("info-kind", d.kind === "weed" ? "Weed" : d.bad ? "Cut it down" : sp.gift ? "Gift" : sp.wild ? "Wild" : "Crop");
+  // Under the name, as on the photo card: "Solanum lycopersicum · Crop". The tag on the
+  // photo only shows when it needs cutting down.
+  const kind = d.kind === "weed" ? "Weed" : sp.gift ? "Gift" : sp.wild ? "Wild" : "Crop";
+  setText("info-latin", d.latin ? `${d.latin} · ${kind}` : kind);
+  setText("info-kind", d.bad ? "Cut it down" : "");
   card.dataset.bad = d.bad ? "true" : "false";
 
   const real = PLANT_INFO[p.species];
   const photo = real?.photos[p.id % real.photos.length];
-  $("info-photo").hidden = !photo;
+  card.dataset.photo = photo ? "true" : "false";
+  $("info-img").hidden = !photo;
   if (photo && $("info-img").getAttribute("src") !== photo.src) {
     $("info-img").src = photo.src;
     $("info-img").alt = `A real ${d.name.toLowerCase()} plant`;
   }
-  setText("info-credit", photo ? `${photo.credit.replace(/, uploaded by .*/, "").replace(/^\(c\) /, "")} · iNaturalist` : "");
+  setText("info-credit", photo ? `Photo: ${photo.credit.replace(/, uploaded by .*/, "").replace(/^\(c\) /, "")} · iNaturalist` : "");
 
   const bug = creatures.pests.find((x) => x.plant === p);
   const status = bug ? `A ${bug.kind} is eating it! Karate chop to shoo it.` : `${d.status} ${d.water}`.trim();
   setText("info-status", status).dataset.tone = bug ? "bad" : "";
   renderClocks(p);
   setText("info-about", d.about);
-  setText("info-known", real ? real.knownFor : "");
 
   const keys = document.body.dataset.mode !== "camera";
   let hint;
@@ -453,9 +516,10 @@ function renderClocks(p) {
   const rain = needRain ? (0.4 - p.water) / RULES.rainRate : 0;
   const waterK = Math.min(1, p.water / 0.4);
   el.hidden = false;
+  // Each tile: the clock (how far along it is), the seconds big beside it, and what for.
   el.innerHTML =
-    `<div class="clock">${clockSvg(done, "#ffc23a")}<span><strong>${fmtSecs(sun)} of sun</strong> ${stage}</span></div>` +
-    `<div class="clock">${clockSvg(waterK, "#5f9fe4")}<span>${needRain ? `<strong>${fmtSecs(rain)} of rain</strong> to drink its fill` : "<strong>Watered</strong> no rain needed now"}</span></div>`;
+    `<div class="clock clock-sun">${clockSvg(done, "#ffc23a")}<strong>${fmtSecs(sun)}</strong><span>of sun ${stage}</span></div>` +
+    `<div class="clock clock-rain">${clockSvg(waterK, "#5f9fe4")}${needRain ? `<strong>${fmtSecs(rain)}</strong><span>of rain to drink its fill</span>` : "<strong>Watered</strong><span>no rain needed now</span>"}</div>`;
 }
 
 // Pinch (or click) a plant to select it and open its card; a ripe plant is picked as well.
@@ -543,23 +607,37 @@ function drawDwell(c) {
   ctx.restore();
 }
 
+const HAND_SIZE_KEY = "human-nature-hand-min-size";
+const HEIGHT_KEY = "human-nature-height-ref";
 // The gesture check overlay: press D (or add ?debug) to see what the camera reads.
 let debugOn = new URLSearchParams(location.search).has("debug");
 function drawDebug() {
-  if (!debugOn || !gestures || !gestures.state.ready) return;
+  if (!debugOn || !gestures) { $("debug-text").hidden = true; return; }
+  if (!gestures.state.ready) {
+    $("debug-text").hidden = false;
+    $("debug-text").textContent = `models still loading: ${$("gesture-label").textContent || "…"}`;
+    return;
+  }
   const st = gestures.state;
   const d = st.debug;
   const ago = d.lastEvent ? (performance.now() / 1000 - d.lastEvent.t).toFixed(1) : "-";
   const lines = [
     `body ${st.bodySeen ? "seen" : "NOT SEEN"} · hands ${st.handsSeen} · running: ${st.active || "nothing"}${d.quiet > 0 ? ` (quiet ${d.quiet.toFixed(1)}s)` : ""}`,
-    `sun: O ${d.o.o ? "YES" : "no"} · rays ${d.o.rays ? "YES" : "no"} · close-up rays ${d.handRays ? "YES" : "no"} · held ${(d.oTime || 0).toFixed(2)}s${d.o.seen.length ? ` · can't see ${d.o.seen.join(", ")}` : ""}`,
-    `rain: praying ${d.pray ? "YES" : "no"} · close-up praying ${d.handPray ? "YES" : "no"} · time-out T ${d.t ? "YES" : "no"} · fingers up ${d.count ?? 0} · thumbs up ${d.thumbs ?? 0} · hands ${st.locked ? "LOCKED to one person" : "not locked"}`,
+    `sun: O ${d.o.o ? "YES" : "no"} · arms stretched ${d.o.rays ? "YES" : "no"} · open hands wide ${d.handRays ? "YES" : "no"} · held ${(d.oTime || 0).toFixed(2)}s${d.o.seen.length ? ` · can't see ${d.o.seen.join(", ")}` : ""}`,
+    `rain: praying ${d.pray ? "YES" : "no"} · close-up praying ${d.handPray ? "YES" : "no"} · time-out T ${d.t ? "YES" : "no"} · thumbs up ${d.thumbs ?? 0} · ${st.locked ? "visit on" : "waiting for thumbs up"}`,
+    `hands count when bigger than ${gestures.handMinSize().toFixed(3)} ([ closer only, ] further away)${st.farHands ? ` · ignoring ${st.farHands} hand${st.farHands > 1 ? "s" : ""} too far back` : ""}`,
+    (() => { const ht = gestures.height(); return `height: ${ht.shoulders == null ? "no shoulders seen" : `shoulders ${Math.round(ht.shoulders * 100)}% down`} · set for ${Math.round(ht.ref * 100)}% (H sets it) · pointer moved ${Math.round(ht.shift * 100)}%`; })(),
+    `hand model: ${st.handRate ? `${st.handRate.toFixed(1)} readings/s` : "no readings yet"}${st.handRate && st.handRate < 6 ? " (slow)" : ""}`,
     `last gesture: ${d.lastEvent ? `${d.lastEvent.type}, ${ago}s ago` : "none yet"}`,
     `hover to select: ${dwellOn ? "on" : "off"}`,
     // Each hand: settled pose (raw this frame), finger bends index/middle/ring/pinky in degrees
     // (straight < 70, curled > 140), thumb-to-index gap and index-tip-to-palm, in palm sizes.
-    ...(d.hands || []).map((h, i) => `hand ${i + 1}: ${h.pose.toUpperCase()} (raw ${h.raw}) · bend ${h.bend.map((b) => Math.round(b)).join("/")} · touch ${h.touch.toFixed(2)} · tip-palm ${h.tipPalm.toFixed(2)} · fold ${h.fold3.toFixed(2)} 3D / ${h.fold2.toFixed(2)} flat · index ${h.idxFold3.toFixed(2)} / ${h.idxFold2.toFixed(2)} (fist < 1) · out ${h.out.map((o) => (o ? "▲" : "·")).join("")}${h.has3D ? "" : " · 2D only"}`),
+    ...(d.hands || []).map((h, i) => `hand ${i + 1}: ${h.pose.toUpperCase()} (raw ${h.raw}) · size ${(h.size ?? 0).toFixed(3)} · bend ${h.bend.map((b) => Math.round(b)).join("/")} · touch ${h.touch.toFixed(2)} · tip-palm ${h.tipPalm.toFixed(2)} · fold ${h.fold3.toFixed(2)} 3D / ${h.fold2.toFixed(2)} flat · index ${h.idxFold3.toFixed(2)} / ${h.idxFold2.toFixed(2)} (fist < 1) · out ${h.out.map((o) => (o ? "▲" : "·")).join("")} · thumb ${h.thumbUp ? "UP" : "no"} (${h.folded} folded, len ${(h.thumbLen ?? 0).toFixed(2)})${h.has3D ? "" : " · 2D only"}`),
   ];
+  // Off the playing screen the canvas is covered, so the lines go in a box on top instead.
+  const box = $("debug-text");
+  box.hidden = document.body.dataset.stage === "playing" || !SHOW;
+  if (!box.hidden) { box.textContent = lines.join("\n"); return; }
   ctx.save();
   ctx.font = "600 15px ui-monospace, Menlo, monospace";
   const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 24;
@@ -593,16 +671,22 @@ function onGesture(type, data) {
   // The time-out T works while paused too: it's how the gestures card (and its pause) closes.
   // Two thumbs up: this visitor is done, whatever is open.
   if (type === "shiftStart") { if (SHOW) show.shiftStart(); return; }
-  if (type === "thumbsUp") { if (SHOW && show.playing()) { closeControls(); hideInfo(); show.end(); } return; }
+  // Thumbs up ends the visit, but not during the practice round (it's for learning).
+  if (type === "thumbsUp") { if (SHOW && show.playing() && !practice.active()) { closeControls(); hideInfo(); show.end(); } return; }
+  // In practice, the T step ticks off and opens the guide card, so they see what the T does.
+  if (type === "guide" && practice.current() === "t" && $("controls").hidden) { practice.did("t"); openControls(); return; }
   if (type === "guide") { if (show.playing() || !$("controls").hidden) toggleControls(); return; }
   // A closed fist closes the gestures card and carries on (once it's been up a moment).
-  if (type === "count") { if (!$("controls").hidden) showPage(data.n); return; }
+  // Finger counts used to turn the card's pages; it's one page now, so they do nothing.
+  if (type === "count") return;
   if (type === "fistOn") { if (!$("controls").hidden && performance.now() - controlsOpenedAt > 800) closeControls(); return; }
   if (paused || !show.playing()) return;
   if (type === "sun") return;
   if (type === "palm") return;
   if (type === "fan") { fanGust(data.x * W, data.y * H); return; }
   if (type === "pointToFist") { if (infoPlant) hideInfo(); return; }
+  if (type === "sow") practice.did("sow");
+  if (type === "drag") practice.did("look");
   if (type === "sow") sowAt(data.x * W, data.y * H);
   else if (type === "seedsOpen") { sound.play("seedsOpen"); openSeedPicker("gesture"); }
   else if (type === "seedsDone") { if (!data.cancel) sound.play("seedsDone"); closeSeedPicker(!data.cancel); }
@@ -631,10 +715,14 @@ const clampCam = (x) => Math.max(0.4, Math.min(WORLD - 0.2, x));
 // before it opened leaves no fling.
 const GLIDE_DECAY = 0.08;   // share of the glide speed left after a second
 const FLING_WINDOW = 0.3;   // seconds after the last fist reading that its speed still counts
+const COAST_AFTER = 0.12;   // seconds without a fist reading before the drag coasts on its own
+const COAST_DECAY = 0.35;   // share of the coasting speed left after a second
 function releaseDrag() {
   if (field.camTarget === null) return;
   const since = performance.now() / 1000 - field.dragAt;
-  const fling = since < FLING_WINDOW ? field.dragVel * (1 - since / FLING_WINDOW) : 0;
+  // Coasting (the fist was lost): carry on at the coasting speed, which has already slowed.
+  const fling = field.coasting ? field.dragVel : since < FLING_WINDOW ? field.dragVel * (1 - since / FLING_WINDOW) : 0;
+  field.coasting = false;
   // Plus enough to finish catching up with the fist's last spot (the view lags it a little).
   const toGo = field.camTarget - field.camX;
   field.camV = Math.max(-2.5, Math.min(2.5, fling)) + toGo * -Math.log(GLIDE_DECAY);
@@ -731,6 +819,8 @@ $("resume").addEventListener("click", () => setPaused(false));
 window.addEventListener("keydown", (e) => {
   // Leave browser shortcuts alone (Cmd+Shift+R, Cmd+C, Ctrl+R…).
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  // Typing in a box (a visitor's name and email): no shortcuts, so Space, D, G… just type.
+  if (e.target.closest?.("input, textarea")) return;
   // Admin pause: Esc, or Space during play (Space on the opening screen skips the wait).
   if (e.key === "Escape" || (SHOW && e.key === " " && !e.repeat && (paused || show.playing()))) {
     e.preventDefault();
@@ -743,6 +833,28 @@ window.addEventListener("keydown", (e) => {
   if (/^[0-9]$/.test(e.key) && !paused && CROPS[(Number(e.key) + 9) % 10]) { chooseSeed(CROPS[(Number(e.key) + 9) % 10]); if (seedPicker.open) closeSeedPicker(false); e.preventDefault(); return; }
   if (e.key.toLowerCase() === "m" && !e.repeat && gestures) { setMirror(!mirrorOn); e.preventDefault(); return; }
   if (e.key.toLowerCase() === "d" && !e.repeat && gestures) { debugOn = !debugOn; e.preventDefault(); return; }
+  // [ and ]: how far from the camera hands still count (show mode). ] lets hands count from
+  // further away, [ only counts hands closer. Saved on this computer.
+  if ((e.key === "[" || e.key === "]") && gestures?.nearer) {
+    const v = gestures.nearer(e.key === "]" ? -0.005 : 0.005);
+    try { localStorage.setItem(HAND_SIZE_KEY, String(v)); } catch {}
+    toast(`Hands count when bigger than ${v.toFixed(3)} (${e.key === "]" ? "further away" : "closer only"}). Press D to see each hand's size.`);
+    e.preventDefault();
+    return;
+  }
+  // H: the person in front of the camera now sets the height the pointer mapping is centred
+  // on (stand at an average height, hands at your chest, and press H). Saved on this computer.
+  if (e.key.toLowerCase() === "h" && !e.repeat && gestures?.setHeightRef) {
+    const { shoulders } = gestures.height();
+    if (shoulders == null) toast("Can't see anyone's shoulders. Stand in view and press H again.");
+    else {
+      const v = gestures.setHeightRef(shoulders);
+      try { localStorage.setItem(HEIGHT_KEY, String(v)); } catch {}
+      toast(`Height set: shoulders at ${Math.round(v * 100)}% down the camera. Others adjust from here.`);
+    }
+    e.preventDefault();
+    return;
+  }
   if (e.key.toLowerCase() === "g" && !e.repeat) { toggleControls(); e.preventDefault(); return; }
   if (e.key.toLowerCase() === "v" && !e.repeat) { sound.start(); sound.toggle(); toast(sound.muted() ? "Sound off (V to turn it back on)" : "Sound on"); e.preventDefault(); return; }
   if (paused) return;
@@ -1906,7 +2018,10 @@ let naturalSunIn = 45 + Math.random() * 30;
 let naturalSunFor = 0;
 function updateSkyLuck(dt, praying, playerSun) {
   if (praying && !wasPraying) {
-    const chance = Math.min(1, RAIN_CHANCE + missedPrayers * RAIN_CHANCE_STEP);
+    // At the show every prayer is answered (rainAlways in show-config.js); the classic game
+    // keeps the luck, which gets better each time a prayer goes unanswered.
+    const always = SHOW && window.showConfig?.rainAlways !== false;
+    const chance = always ? 1 : Math.min(1, RAIN_CHANCE + missedPrayers * RAIN_CHANCE_STEP);
     prayerAnswered = Math.random() < chance;
     tally.prayers++;
     show.act("prayers");
@@ -1979,6 +2094,17 @@ function frame(nowMs) {
 
   // Fist drag: ease toward the target while the fist is closed (releaseDrag lets it go).
   if (field.camTarget !== null) {
+    // The camera loses the fist now and then (a blur, or the hand leaves the picture). Until
+    // it's back, keep going the way it was being dragged, slowing gently, instead of stopping
+    // dead and jumping when the hand reappears.
+    // (A slow hand model has longer gaps between readings anyway; those aren't losses.)
+    const rate = gestures?.state.handRate || 0;
+    const coastAfter = Math.max(COAST_AFTER, rate ? 1.5 / rate : 0);
+    field.coasting = performance.now() / 1000 - field.dragAt > coastAfter;
+    if (field.coasting) {
+      field.camTarget = clampCam(field.camTarget + field.dragVel * dt);
+      field.dragVel *= Math.pow(COAST_DECAY, dt);
+    }
     field.camX += (field.camTarget - field.camX) * Math.min(1, dt * 9);
     if (!(gestures && gestures.state.active === "drag")) releaseDrag();
   }
@@ -2027,11 +2153,13 @@ function frame(nowMs) {
   drawSeeds();
   drawRain();
   drawEffects(dt);
+  drawPestArrows();
   drawGhosts(dt);
   drawCursor(c, hover);
   updateDwell(dt, c, hover);
   updateInfoAway(dt, c, hover);
   updateNudges(dt);
+  practice.tick(dt, { sun: !!(input.sunKey || gestures?.state.sun), rain: !!(input.rainKey || gestures?.state.active === "rain"), plantCard: !!infoPlant });
   renderMeters();
   drawDwell(c);
   drawDebug();
@@ -2491,25 +2619,32 @@ $("start-camera").addEventListener("click", async () => {
     onStatus: (text) => { $("gesture-label").textContent = text; },
   });
   if (new URLSearchParams(location.search).has("debug")) window.humanNature = gestures;
+  // How far away hands still count: saved from the [ ] keys, else show-config.js, else the default.
+  {
+    const saved = Number(localStorage.getItem(HAND_SIZE_KEY)) || window.showConfig?.handMinSize;
+    if (saved) gestures.nearer(saved - gestures.handMinSize());
+    // The reference height: saved from the H key, else show-config.js, else the default.
+    const ref = Number(localStorage.getItem(HEIGHT_KEY)) || window.showConfig?.heightRef;
+    if (ref) gestures.setHeightRef(ref);
+  }
   try {
-    const sunHint = () => toast("Make an O with your arms over your head, or spread your open hands up high like rays, to bring out the sun.");
+    const sunHint = () => toast("Stretch your hands and arms out wide to bring out the sun.");
     // The opening screen goes up right away; the models finish loading behind it.
     if (SHOW) show.begin(gestures, {
       onRestart: restartGarden,
       onPlaying: () => {
         hideInfo();
-        // Each new visitor sees every gesture first, big, like a welcome card. It closes by
-        // itself (or with a fist); the time-out T brings it back.
-        openControls(WELCOME_FOR, "Welcome! Here's how to grow the garden");
-        setTimeout(() => { if (show.playing()) toast("Make a T with your hands any time to see the gestures again. Two thumbs up when you're done.", "good"); }, WELCOME_FOR * 1000 + 600);
-        setTimeout(() => { if (show.playing()) sunHint(); }, WELCOME_FOR * 1000 + 6000);
+        // Each new visitor starts with a practice round: one gesture at a time, ticked off as
+        // they do it (or skipped). The time-out T shows them all again later.
+        practice.start();
         // The visitor gets their own character, drawn in the cast's style from how they look.
         // It marks what they plant, so everyone can see who planted what.
         setVisitor(null);
         setTimeout(() => { if (show.playing()) setVisitor(makeYouLook()); }, 1500);
       },
-      onOpening: () => { hideInfo(); setVisitor(null); },
-      onGoodbye: () => { hideInfo(); setVisitor(null); },
+      practicing: () => practice.active(),
+      onOpening: () => { practice.stop(); hideInfo(); setVisitor(null); },
+      onGoodbye: () => { practice.stop(); hideInfo(); setVisitor(null); },
       drawCartoon: (canvas) => {
         if (!visitor) return false;
         helpers.portrait(canvas, visitor.look, visitor.shirt, visitor.pants);
@@ -2549,8 +2684,16 @@ else window.addEventListener("load", showContact);
 // A picture card of every gesture. It stays up for a while, or until the next T.
 // Opening it pauses the garden; closing it (another T, G, or after a while) carries on.
 const CONTROLS_FOR = 25;
-const WELCOME_FOR = 10;   // seconds the guide stays up for a new visitor
 let controlsTimer = null;
+// Close the card after `seconds`, and run its countdown bar down over the same time.
+function closeControlsIn(seconds) {
+  clearTimeout(controlsTimer);
+  controlsTimer = setTimeout(closeControls, seconds * 1000);
+  const bar = $("controls-timer-fill");
+  bar.style.animation = "none";
+  void bar.offsetWidth;
+  bar.style.animation = `controls-timer ${seconds}s linear forwards`;
+}
 function toggleControls() {
   if ($("controls").hidden) openControls();
   else closeControls();
@@ -2558,73 +2701,39 @@ function toggleControls() {
 let controlsOpenedAt = 0;
 function openControls(seconds = CONTROLS_FOR, title) {
   controlsOpenedAt = performance.now();
-  if ($("controls").hidden) { sound.play("controls"); showPage(1, true); }
+  if ($("controls").hidden) { sound.play("controls"); showPage(1); }
   if (title) $("controls-title").textContent = title;
   $("controls").hidden = false;
   startCard($("controls"));
   if (!paused) setPaused(true, "guide");
-  clearTimeout(controlsTimer);
-  controlsTimer = setTimeout(closeControls, seconds * 1000);
+  closeControlsIn(seconds);
 }
 function closeControls() {
   clearTimeout(controlsTimer);
+  clearTimeout(pageTimer);
   if (!$("controls").hidden) sound.play("resume");
   $("controls").hidden = true;
   stopCard();
   if (paused && pausedBy === "guide") setPaused(false, "guide");
 }
 
-// ---------- the gestures card's pages ----------
-// The time-out card has four pages. Hold up 1 to 4 fingers (or click a tab) to switch.
-const tally = { picked: 0, helperPicked: 0, sown: 0, cut: 0, shooed: 0, prayers: 0, answered: 0, sunYou: 0, sunSky: 0, birdSeeds: 0, watered: 0, knocked: 0 };
-let page = 1;
-const PAGE_TITLES = { 1: "How to grow the garden", 2: "The garden today", 3: "Plants", 4: "Meet the helpers" };
-function showPage(n, quiet) {
-  if (!PAGE_TITLES[n]) return;
-  if (n !== page && !quiet) sound.play("select");
-  page = n;
+// ---------- the gestures card's two pages ----------
+// Gestures first, then the helpers. Fingers don't turn the pages (that was too much at the
+// show, and set pages off by accident): the card moves on to the helpers by itself, and the
+// tabs can be clicked.
+const PAGE_TITLES = { 1: "How to grow the garden", 2: "Meet the helpers" };
+const GESTURES_FOR = 15;   // seconds on the gestures page before the helpers
+let pageTimer = null;
+function showPage(n) {
   $("controls-title").textContent = PAGE_TITLES[n];
   for (const el of document.querySelectorAll(".controls-page")) el.hidden = Number(el.dataset.page) !== n;
   for (const b of document.querySelectorAll(".controls-tabs button")) b.setAttribute("aria-current", String(Number(b.dataset.page) === n));
-  if (n === 2) renderStatsPage();
-  if (n === 3) renderPlantsPage();
-  if (n === 4) renderHelpersPage();
-  // Keep the card up while someone is reading it.
-  clearTimeout(controlsTimer);
-  controlsTimer = setTimeout(closeControls, CONTROLS_FOR * 1000);
+  clearTimeout(pageTimer);
+  if (n === 1) pageTimer = setTimeout(() => { if (!$("controls").hidden) { sound.play("select"); showPage(2); } }, GESTURES_FOR * 1000);
+  if (n === 2) renderHelpersPage();
 }
-for (const b of document.querySelectorAll(".controls-tabs button")) b.addEventListener("click", () => showPage(Number(b.dataset.page)));
-
-function renderStatsPage() {
-  const live = field.plants.filter((p) => !p.cut && !p.dead);
-  const secs = (t) => (t >= 60 ? `${Math.floor(t / 60)}m ${Math.round(t % 60)}s` : `${Math.round(t)}s`);
-  const rows = [
-    ["Fruit picked", `${tally.picked}`, tally.helperPicked ? `+ ${tally.helperPicked} by helpers` : ""],
-    ["Growing now", `${live.length}`, `${live.filter(isRipe).length} ripe`],
-    ["Seeds sown", `${tally.sown}`, tally.birdSeeds ? `+ ${tally.birdSeeds} from birds` : ""],
-    ["Plants cut", `${tally.cut}`, ""],
-    ["Bugs shooed", `${tally.shooed}`, ""],
-    ["Rain prayers answered", `${tally.answered}`, `of ${tally.prayers}`],
-    ["Sun: you", secs(tally.sunYou), `the sky did ${secs(tally.sunSky)}`],
-    ["Helpers watered", `${tally.watered}`, tally.knocked ? `${tally.knocked} blown over` : "plants"],
-  ];
-  $("page-stats").innerHTML = rows.map(([k, v, sub]) => `<div><dt>${k}</dt><dd>${v}${sub ? ` <small>${sub}</small>` : ""}</dd></div>`).join("");
-}
-
-function renderPlantsPage() {
-  const live = field.plants.filter((p) => !p.cut && !p.dead);
-  $("page-plants").innerHTML = [...CROPS, ...WILD, ...GIFTS].map((k) => {
-    const sp = SPECIES[k];
-    const n = live.filter((p) => p.species === k).length;
-    const found = !sp.wild || n > 0 || wildSeen.has(k);
-    return `<li class="${found ? "" : "locked"}">
-      <span class="swatch" style="background:${found ? sp.fruit.ripe : "#cfcabb"}"></span>
-      <strong>${found ? sp.name : "???"}</strong>
-      <em>${found ? FAMILIES[k] || "" : "A new plant group"}</em>
-      <em>${sp.gift ? (found ? "A helper's gift" : "A helper may bring it") : sp.wild ? (found ? "Brought by a bird" : "A bird may bring it") : "Plant with an OK sign"}${found ? ` · ${n} growing` : ""}</em>
-    </li>`;
-  }).join("");
-}
+for (const b of document.querySelectorAll(".controls-tabs button")) b.addEventListener("click", () => { showPage(Number(b.dataset.page)); closeControlsIn(CONTROLS_FOR); });
+const tally = { picked: 0, helperPicked: 0, sown: 0, cut: 0, shooed: 0, prayers: 0, answered: 0, sunYou: 0, sunSky: 0, birdSeeds: 0, watered: 0, knocked: 0 };
 
 function renderHelpersPage() {
   const here = helpers.all().filter((h) => !h.gone && h.state !== "exit");
@@ -2632,7 +2741,7 @@ function renderHelpersPage() {
   list.innerHTML = "";
   const you = here.find((h) => h.you);
   const entries = [];
-  if (you) entries.push({ look: you.look, shirt: you.shirt, pants: you.pants, label: "You", here: true });
+  if (you) entries.push({ look: you.look, shirt: you.shirt, pants: you.pants, name: "You", label: "You", here: true });
   const SH = ["#f2c84b", "#5b8fd9", "#e05a4f", "#6bb36b", "#a46ad6", "#f08a3c", "#3ab0a8", "#e47fae", "#8fc1e3"];
   ROSTER.forEach((look, i) => {
     const h = here.find((o) => o.look === look);

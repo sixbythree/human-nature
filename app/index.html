@@ -118,14 +118,12 @@
   <section id="controls" class="controls" hidden aria-labelledby="controls-title">
     <h2 id="controls-title">How to grow the garden</h2>
     <nav class="controls-tabs" aria-label="Pages">
-      <button type="button" data-page="1"><b>1</b> How to play</button>
-      <button type="button" data-page="2"><b>2</b> The garden</button>
-      <button type="button" data-page="3"><b>3</b> Plants</button>
-      <button type="button" data-page="4"><b>4</b> The helpers</button>
+      <button type="button" data-page="1">Gestures</button>
+      <button type="button" data-page="2">The helpers</button>
     </nav>
     <div class="controls-page" data-page="1">
     <ul class="controls-grid">
-      <li><canvas data-anim="sun"></canvas><strong>Sun</strong><span>Spread your open hands up high</span></li>
+      <li><canvas data-anim="sun"></canvas><strong>Sun</strong><span>Stretch your hands and arms out wide</span></li>
       <li><canvas data-anim="rain"></canvas><strong>Rain</strong><span>Put your hands together</span></li>
       <li><canvas data-anim="sow"></canvas><strong>Sow</strong><span>Hold up an OK sign</span></li>
       <li><canvas data-anim="seeds"></canvas><strong>Choose a seed</strong><span>Peace sign, slide, drop it</span></li>
@@ -136,20 +134,16 @@
     </ul>
     </div>
     <div class="controls-page" data-page="2" hidden>
-      <p class="page-lede">Today in the garden, everyone together</p>
-      <dl id="page-stats" class="page-stats"></dl>
-    </div>
-    <div class="controls-page" data-page="3" hidden>
-      <p class="page-lede">What grows here. Birds bring some plants you can't plant yourself.</p>
-      <ul id="page-plants" class="page-plants"></ul>
-    </div>
-    <div class="controls-page" data-page="4" hidden>
       <p class="page-lede">The helpers drop by to look after the garden. Each one decides on its own what to do: shoo bugs, pick, water, weed, picnic, slide in the rain.</p>
       <ul id="page-helpers" class="page-helpers"></ul>
     </div>
+    <div class="controls-timer" aria-hidden="true"><b id="controls-timer-fill"></b></div>
     <div class="controls-bottom">
-    <p class="controls-foot"><canvas data-anim="fist" class="controls-t"></canvas>Hold up <strong>1 to 4 fingers</strong> to change page · make a <strong>fist</strong> to close this and carry on · <strong>two thumbs up</strong> when you're done</p>
-    <div id="controls-contact" class="controls-contact" hidden><div id="controls-qr"></div><span>Scan for the project and how to reach us</span></div>
+    <ul class="controls-foot">
+      <li><canvas data-anim="fist"></canvas><span><strong>Fist</strong>back to the garden</span></li>
+      <li><canvas data-anim="thumbs"></canvas><span><strong>Thumbs up</strong>I'm done, finish my visit</span></li>
+    </ul>
+    <div id="controls-contact" class="controls-contact" hidden><div id="controls-qr"></div><span>Scan to see every gardener and their garden</span></div>
     </div>
   </section>
 
@@ -170,7 +164,7 @@
   <section id="guide" class="guide" data-open="false" aria-label="Gestures">
     <button id="guide-toggle" class="guide-toggle" type="button" aria-expanded="false" aria-controls="guide-list">Gestures</button>
     <ul id="guide-list" class="guide-list">
-      <li><strong>Sun</strong> Make an O with your arms over your head, or spread your open hands up high like rays <kbd>O</kbd></li>
+      <li><strong>Sun</strong> Stretch your hands and arms out wide, or make an O with your arms over your head <kbd>O</kbd></li>
       <li><strong>Rain</strong> Praying hands: palms together in front of your chest <kbd>R</kbd></li>
       <li><strong>Seeds</strong> Hold an OK sign over the field (thumb and index touching, other fingers up): seeds fall from your fingers <kbd>S</kbd></li>
       <li><strong>Cut</strong> Pinch a plant, then karate chop: swing one flat hand down fast <kbd>C</kbd></li>
@@ -180,31 +174,26 @@
     </ul>
   </section>
 
+  <!-- The plant card (option C of the plant card mockups, with A's sun and rain clocks):
+       a square photo with the name over it, then what it still needs, a line about it, and
+       the one gesture to use. -->
   <div id="info" class="info" hidden role="dialog" aria-labelledby="info-name">
-    <button id="info-close" class="info-close" type="button" aria-label="Close">&times;</button>
-    <span id="info-kind" class="info-kind"></span>
-    <strong id="info-name" class="info-name"></strong>
-    <em id="info-latin" class="info-latin"></em>
-    <figure class="info-photo" id="info-photo" hidden>
+    <div id="info-photo" class="info-hero">
       <img id="info-img" alt="">
-      <figcaption id="info-credit"></figcaption>
-    </figure>
-    <p id="info-status" class="info-status"></p>
-    <div id="info-clocks" class="info-clocks" hidden></div>
-    <p id="info-about" class="info-about"></p>
-    <p id="info-known" class="info-known"></p>
-    <p id="info-hint" class="info-hint"></p>
-  </div>
-    </header>
-    <ol id="info-stages" class="info-stages" aria-label="Life stage"></ol>
-    <p id="info-status" class="info-status"></p>
-    <div id="info-clocks" class="info-clocks" hidden></div>
-    <p id="info-about" class="info-about"></p>
-    <div id="info-known-box" class="info-known-box"><span class="info-known-label">Did you know?</span><p id="info-known" class="info-known"></p></div>
-    <p id="info-relatives" class="info-relatives"></p>
-    <p id="info-by" class="info-by" hidden><canvas id="info-by-pic" width="90" height="110"></canvas><span id="info-by-text"></span></p>
-    <p id="info-hint" class="info-hint"></p>
-    <p id="info-credit" class="info-credit"></p>
+      <span id="info-kind" class="info-kind"></span>
+      <div class="info-hero-text">
+        <strong id="info-name" class="info-name"></strong>
+        <em id="info-latin" class="info-latin"></em>
+      </div>
+      <button id="info-close" class="info-close" type="button" aria-label="Close">&times;</button>
+    </div>
+    <div class="info-body">
+      <p id="info-status" class="info-status"></p>
+      <div id="info-clocks" class="info-clocks" hidden></div>
+      <p id="info-about" class="info-about"></p>
+      <p id="info-hint" class="info-hint"></p>
+      <p id="info-credit" class="info-credit"></p>
+    </div>
   </div>
 
   <section id="pause" class="overlay" aria-labelledby="pause-title" hidden>
@@ -232,6 +221,8 @@
       <rect x="0" y="170" width="18" height="560" fill="#e9eaea" stroke="#26301f" stroke-width="3"/><rect x="300" y="170" width="18" height="560" fill="#e9eaea" stroke="#26301f" stroke-width="3"/><rect x="1300" y="170" width="18" height="560" fill="#e9eaea" stroke="#26301f" stroke-width="3"/><rect x="1582" y="170" width="18" height="560" fill="#e9eaea" stroke="#26301f" stroke-width="3"/>
       <rect x="0" y="726" width="1600" height="174" fill="#b9a88e"/>
       <rect x="1340" y="250" width="230" height="480" fill="#d3d6d8" stroke="#26301f" stroke-width="4"/><rect x="1352" y="270" width="96" height="60" fill="#f2c84b" stroke="#26301f" stroke-width="3"/><rect x="1460" y="270" width="96" height="60" fill="#5b8fd9" stroke="#26301f" stroke-width="3"/><rect x="1352" y="350" width="96" height="60" fill="#e05a4f" stroke="#26301f" stroke-width="3"/><rect x="1460" y="350" width="96" height="60" fill="#6bb36b" stroke="#26301f" stroke-width="3"/><rect x="1352" y="430" width="96" height="60" fill="#a46ad6" stroke="#26301f" stroke-width="3"/><rect x="1460" y="430" width="96" height="60" fill="#f08a3c" stroke="#26301f" stroke-width="3"/><text x="1455" y="540" text-anchor="middle" font-family="Caveat, cursive" font-size="32" font-weight="700" fill="#26301f">junk shelf</text>
+      <!-- On the shelf's bottom: a QR code to connect with me (connectUrl in show-config.js; drawn by show.js). -->
+      <g id="shelf-connect" visibility="hidden"><rect x="1383" y="556" width="144" height="144" rx="8" fill="#fff" stroke="#26301f" stroke-width="3"/><image id="shelf-qr" x="1391" y="564" width="128" height="128"/><text x="1455" y="724" text-anchor="middle" font-family="Caveat, cursive" font-size="28" font-weight="700" fill="#26301f">connect with me</text></g>
       <rect x="20" y="740" width="1560" height="34" rx="6" fill="#e9e2d2" stroke="#26301f" stroke-width="4"/>
       <rect x="60" y="774" width="18" height="126" fill="#9aa0a3" stroke="#26301f" stroke-width="3"/><rect x="1520" y="774" width="18" height="126" fill="#9aa0a3" stroke="#26301f" stroke-width="3"/>
       <path d="M90 740 L130 660 L280 660 L260 740 Z" fill="#cfd3d6" stroke="#26301f" stroke-width="4"/>
@@ -243,7 +234,11 @@
     <div class="opening-text">
       <p class="opening-kicker">ITP · 370 Jay St, 4th floor</p>
       <h1 id="opening-title">Welcome to the ITP digi-garden</h1>
-      <p id="opening-sub">Walk up to the window and give two thumbs up to start gardening.</p>
+    </div>
+    <!-- The one thing to do, big in the middle and moving, so nobody misses it. -->
+    <div id="opening-cta" class="opening-cta" data-ready="false">
+      <canvas id="cta-thumbs" width="200" height="140" aria-hidden="true"></canvas>
+      <p id="opening-sub">Waking up the garden…</p>
     </div>
     <p id="opening-count" class="opening-count" aria-live="polite"></p>
     <p class="opening-fine">Your picture stays on this computer unless you choose to take it home at the end.</p>
@@ -251,11 +246,32 @@
   <div id="show-flash" class="show-flash" aria-hidden="true"></div>
 
   <!-- Where to find us: a small code in the corner, and a bigger one on the time-out card. -->
-  <aside id="contact" class="contact" hidden><div id="contact-qr" class="contact-qr"></div><span>Find us<br>six-hq.com</span></aside>
+  <aside id="contact" class="contact" hidden><div id="contact-qr" class="contact-qr"></div><span>Every<br>gardener</span></aside>
 
+  <pre id="debug-text" class="debug-text" hidden></pre>
+  <aside id="practice" class="practice" hidden aria-live="polite">
+    <span id="practice-step" class="practice-step"></span>
+    <canvas id="practice-pic"></canvas>
+    <h3 id="practice-title"></h3>
+    <p id="practice-how"></p>
+    <div id="practice-dots" class="practice-dots"></div>
+    <button id="practice-skip" class="practice-skip" type="button" data-dwell>Skip practice <span class="fine">hover here</span></button>
+  </aside>
+  <div id="thumbs-meter" class="thumbs-meter" hidden><canvas id="thumbs-pic" width="200" height="140"></canvas><div><span id="thumbs-text">Keep your thumbs up…</span><i><b id="thumbs-fill"></b></i></div></div>
+  <div id="away-banner" class="away-banner" hidden><strong>Anyone there?</strong><span id="away-text"></span></div>
   <aside id="visit-panel" class="visit-panel" hidden>
     <span class="hud-label">Your harvest</span>
     <strong id="visit-tally" class="visit-tally">Nothing yet.</strong>
+    <!-- Name and email, typed on the show computer, for people who leave before the goodbye
+         screen: their final picture is saved to this computer to send them (show.js). It moves
+         onto the goodbye screen at the end. -->
+    <form id="keep-form" class="keep-form" autocomplete="off">
+      <label for="keep-name">Want your picture? Type your name and email</label>
+      <input id="keep-name" type="text" placeholder="Your name" maxlength="60">
+      <input id="keep-email" type="email" placeholder="you@example.com" maxlength="120">
+      <button type="submit">Save</button>
+      <p id="keep-state" class="fine" aria-live="polite"></p>
+    </form>
     <button id="done-button" class="done-button" type="button" data-dwell>I'm done <span class="fine">two thumbs up, or hover here</span></button>
   </aside>
 
@@ -287,7 +303,7 @@
             </form>
           </div>
         </div>
-        <div class="actions"><button id="next-button" type="button" data-dwell>Next person</button></div>
+        <div class="actions"><button id="next-button" type="button">Next person</button></div>
       </div>
     </div>
   </section>

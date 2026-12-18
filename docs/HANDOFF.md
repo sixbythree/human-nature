@@ -8,11 +8,11 @@ Plain HTML/CSS/ES modules, no build step. Hosted on GitHub Pages from `main` (ht
   - `script.js` game loop, drawing, input · `gestures.js` gesture detection + `TUNING` · `plants.js` species and growth · `farm.js` profile, saving · `scenery.js` backdrops, trees · `helpers.js` ITP helper characters · `creatures.js` birds, insects, pests · `sound.js` Web Audio sound · `hand-art.js` drawn hands for the gestures card
   - `show.js` show-mode flow, Firestore, dwell buttons · `opening.js` opening mirror (light mode by default) · `character.js` 2D plant character (`?mirror=character`) · `paint.js` Gemini portraits · `show-config.js` show settings (public)
   - `window-view.js` the view out of ITP's window on the opening screen · `head-fit.html` head editor (`characters/head-fit.json`)
-  - `take.html` / `take.js` take-home page · `plant-info.js` + `plant-photos/` generated plant data · `characters/` helper head SVGs (vectors only, extracted from Sammy's art)
+  - `take.html` / `take.js` take-home page · `gardeners.html` / `gardeners.js` gallery of every visitor · `card.js` the 1600×900 keepsake card · `practice.js` the practice round · `plant-info.js` + `plant-photos/` generated plant data · `characters/` helper head SVGs (vectors only, extracted from Sammy's art)
 - `original/` — class version, frozen
 - `tools/serve.mjs` — dev server (`npm run dev`), saves the garden to `saves/` and head fits to `app/characters/head-fit.json` (`POST /api/head-fit`); refuses `.git`, `SVG/`, `saves/`, key files
 - `tools/fetch-plants.mjs` — fetch plant info for species missing from `plant-info.js` (`--all` refetches) · `tools/gemini-portrait.mjs` — try Gemini styles (`tools/gemini-test/` is gitignored) · `tools/gemini-art.mjs` — Garden Spirit character + plant growth strips, style ref `field-4x3.png` (output in gitignored `tools/gemini-art/out/`)
-- `firestore.rules` — paste into the show's Firebase project
+- `firestore.rules`, `firebase.json`, `.firebaserc` — the show's Firebase project `human-nature-garden` (owned by Sammy's Google account); deploy with `firebase deploy --only firestore:rules,auth`
 
 ## Run locally
 `npm run dev` then http://localhost:3000/app/ (show mode) or `/app/?classic`. `npx serve .` still works but doesn't save to disk. Camera needs localhost or https.

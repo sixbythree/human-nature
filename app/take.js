@@ -5,6 +5,7 @@ import { PLANT_INFO } from "./plant-info.js";
 import { SPECIES } from "./plants.js";
 import { FRUIT_NAMES } from "./farm.js";
 import { watchVisit } from "./show.js";
+import { makeCard } from "./card.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -47,12 +48,25 @@ async function main() {
   }
 }
 
+let cardFor = "";
 function showPortrait(visit) {
   const src = visit.portraitPainted || visit.portrait;
   $("portrait").hidden = !src;
   if (!src) return;
   $("portrait-img").src = src;
+  // The title, under the picture; "Save your picture" saves both together, like the goodbye
+  // screen (the plain portrait until that's made).
+  $("garden-title").hidden = !visit.title;
+  $("gt-name").textContent = visit.title || "";
+  $("gt-why").textContent = visit.titleWhy || "";
   $("portrait-save").href = src;
+  const key = `${src.length}:${visit.title}`;
+  if (cardFor !== key) {
+    cardFor = key;
+    makeCard({ portrait: src, title: visit.title, why: visit.titleWhy, name: visit.name })
+      .then((card) => { if (cardFor === key) $("portrait-save").href = card; })
+      .catch((e) => console.warn("card not made", e));
+  }
   const waiting = !visit.portraitPainted && visit.createdAt && Date.now() - visit.createdAt.toMillis() < 5 * 60 * 1000;
   $("portrait-note").hidden = !waiting;
 }

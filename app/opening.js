@@ -128,7 +128,9 @@ export async function createPlantFilter({ video, canvas, bodyPts, light = true, 
   function segment() {
     if (video.readyState < 2) return;
     const ts = performance.now();
-    if (ts <= lastTs) return;
+    // About 15 cut-outs a second is plenty for the mirror, and leaves the GPU to the hand
+    // model, which has to read the thumbs-up on this screen.
+    if (ts - lastTs < 66) return;
     lastTs = ts;
     segmenter.segmentForVideo(video, ts, (result) => {
       const m = result.confidenceMasks && result.confidenceMasks[0];
@@ -154,12 +156,44 @@ export async function createPlantFilter({ video, canvas, bodyPts, light = true, 
     });
   }
 
-  // Screen placement of the (mirrored) camera picture: it fills the screen, centred.
-  function fit(W, H) {
+  // Screen placement of the (mirrored) camera picture: it fills the screen, and (like the
+  // hat sizer) follows the visitor's face so it sits in the middle of the window wherever
+  // they stand. The picture slides toward that spot, easing, and zooms in a little (MAX_ZOOM) so its
+  // edges never come into view. With nobody there it drifts back to the plain centred view.
+  const follow = { u: 0.5, v: 0.4, on: 0, zoom: 1 };
+  const MAX_ZOOM = 1.15;   // little zoom, so the picture keeps the visitor's hands in view
+  // Where the face goes, as a share of the screen height: high, so the hands are still on
+  // screen held low (people raised them to see their thumbs-up when it was lower).
+  const SPOT = 0.27;
+  function fit(W, H, dt = 0) {
     const vw = video.videoWidth || 1280;
     const vh = video.videoHeight || 720;
-    const s = Math.max(W / vw, H / vh);
-    return { x: (W - vw * s) / 2, y: (H - vh * s) / 2, w: vw * s, h: vh * s, vw, vh };
+    const base = Math.max(W / vw, H / vh);
+    const pts = bodyPts();
+    const le = pts?.left_eye, re = pts?.right_eye, nose = pts?.nose;
+    const head = le && re ? { u: (le.u + re.u) / 2, v: (le.v + re.v) / 2 } : nose;
+    const k = Math.min(1, dt * 3);
+    follow.on += ((head ? 1 : 0) - follow.on) * k;
+    let zoomWant = 1;
+    if (head) {
+      follow.u += (head.u - follow.u) * k;
+      follow.v += (head.v - follow.v) * k;
+      // How far the face is from the spot in the plain view, and the zoom that slide needs
+      // so no edge of the picture shows.
+      const bw = vw * base, bh = vh * base;
+      const sx = Math.abs(W / 2 - ((W - bw) / 2 + head.u * bw));
+      const sy = Math.abs(H * SPOT - ((H - bh) / 2 + head.v * bh));
+      zoomWant = Math.min(MAX_ZOOM, Math.max(1, (W + 2 * sx) / bw, (H + 2 * sy) / bh));
+    }
+    follow.zoom += (zoomWant - follow.zoom) * k;
+    const w = vw * base * follow.zoom, h = vh * base * follow.zoom;
+    // Centred, then slid (by how sure we are someone's there) to put the face on the spot.
+    let x = (W - w) / 2, y = (H - h) / 2;
+    x += follow.on * (W / 2 - (x + follow.u * w));
+    y += follow.on * (H * SPOT - (y + follow.v * h));
+    x = Math.min(0, Math.max(W - w, x));
+    y = Math.min(0, Math.max(H - h, y));
+    return { x, y, w, h, vw, vh };
   }
 
   function point(name, f) {
@@ -218,7 +252,7 @@ export async function createPlantFilter({ video, canvas, bodyPts, light = true, 
     if (!vw) { if (backdrop) backdrop(ctx, W, H); return; }
     if (!maskData || Math.abs(work.w / work.h - vw / vh) > 0.01) sizeTo(vw, vh);
     segment();
-    const f = fit(W, H);
+    const f = fit(W, H, dt);
 
     // The world behind: a drawn view (the ITP window), or the room, dark, soft and green.
     // The view is always drawn; the visitor appears in it once the cut-out is ready.

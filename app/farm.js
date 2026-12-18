@@ -139,7 +139,8 @@ let fb = null;
 export function cloud() {
   if (fb) return fb;
   if (!window.firebase || !window.firebaseConfig) return null;
-  const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(window.firebaseConfig);
+  // The default app (the class project); the show keeps its own app named "show" beside it.
+  const app = firebase.apps.find((a) => a.name === "[DEFAULT]") || firebase.initializeApp(window.firebaseConfig);
   fb = { auth: app.auth(), farms: app.firestore().collection("humanNatureFarms") };
   return fb;
 }
