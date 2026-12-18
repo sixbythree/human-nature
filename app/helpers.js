@@ -136,7 +136,10 @@ export function createHelpers(api) {
     visitIn -= dt;
     if (visitIn <= 0) {
       visitIn = rnd(8, 18);
-      if (regulars().length < (sliding ? 4 : 3)) newHelper();
+      // At most three in the garden at a time (the visitor's own character counts), four for
+      // the slide; a picnic group comes on top of that.
+      const yous = helpers.filter((o) => o.you).length;
+      if (regulars().length + yous < (sliding ? 4 : 3)) newHelper();
     }
     // A picnic now and then (not in the rain): a group comes in together and sits a while.
     picnicIn -= dt;
@@ -305,6 +308,8 @@ export function createHelpers(api) {
         if (h.task && h.task.kind === "water") api.water(h.task.plant, dt * 0.3);
         if (h.act <= 0 && h.task) {
           if (h.task.kind === "water") api.watered(h.task.plant, h.look.name);
+          if (h.task.kind === "plant") api.plantSeed?.(h, h.task.x, h.task.z);
+          if (h.task.kind === "sign") api.postSign?.(h, h.task.job);
           if (h.task.kind === "shoo") api.shoo(h.task.plant);
           else if (h.task.kind === "pick" && api.isRipe(h.task.plant)) api.pickFruit(h.task.plant, h.look.name);
           else if (h.task.kind === "weed" && !h.task.plant.cut) api.pullWeed(h.task.plant, h.look.name);
@@ -326,6 +331,15 @@ export function createHelpers(api) {
         else if (fruit) { h.task = { kind: "pick", plant: fruit }; claimed.add(fruit); }
         else if (dry) { h.task = { kind: "water", plant: dry }; claimed.add(dry); }
         else if (weed && Math.random() < dt * (weed.dead ? 0.8 : 0.3)) { h.task = { kind: "weed", plant: weed }; claimed.add(weed); }
+        // A bed without a sign: one helper goes and puts it up.
+        else if (api.signJob && !helpers.some((o) => o.task && o.task.kind === "sign") && Math.random() < dt * 0.6 && (h.job = api.signJob(h))) {
+          h.task = { kind: "sign", x: h.job.x, z: Math.min(0.95, h.job.z + 0.02), job: h.job };
+        }
+        // Sowing (the show leaves it to the helpers): one at a time, at a free spot.
+        else if (api.plantSpot && !helpers.some((o) => o.task && o.task.kind === "plant") && Math.random() < dt * 0.35) {
+          const spot = api.plantSpot(h);
+          if (spot) h.task = { kind: "plant", x: spot.x, z: spot.z };
+        }
       }
       if (!h.task) {
         h.wait -= dt;
@@ -342,7 +356,7 @@ export function createHelpers(api) {
       const tz = tp ? Math.max(0.1, tp.z - 0.02) : h.task.z;
       if (walkTo(tx, tz, h.task.kind === "wander" ? 0.11 : 0.18)) {
         if (h.task.kind === "wander") { h.task = null; h.wait = rnd(1.5, 4); }
-        else { h.act = h.task.kind === "weed" ? 1.2 : h.task.kind === "water" ? 2.4 : 0.7; h.dir = tp.x >= h.x ? 1 : -1; }
+        else { h.act = h.task.kind === "weed" ? 1.2 : h.task.kind === "water" ? 2.4 : h.task.kind === "plant" ? 1.0 : h.task.kind === "sign" ? 1.4 : 0.7; h.dir = (tp ? tp.x : h.task.x) >= h.x ? 1 : -1; }
       }
     }
     for (let i = helpers.length - 1; i >= 0; i--) if (helpers[i].gone) helpers.splice(i, 1);

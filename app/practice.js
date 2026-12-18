@@ -5,21 +5,24 @@
 
 import { CARD_ANIMS } from "./hand-art.js";
 
-const STEPS = [
-  { anim: "sun", title: "Bring out the sun", how: "Stretch your hands and arms out wide" },
+const ALL_STEPS = [
+  { anim: "sun", title: "Bring out the sun", how: "Raise both hands up high" },
   { anim: "rain", title: "Pray for rain", how: "Put your hands together" },
   { anim: "sow", title: "Sow seeds", how: "Hold up an OK sign over the soil" },
   { anim: "pick", title: "Look at a plant", how: "Point at a plant and hold still" },
-  { anim: "look", title: "Look around", how: "Make a fist, pull it sideways, let go" },
+  { anim: "look", title: "Look around", how: "Make one fist (just one hand), pull it sideways, let go" },
   { anim: "t", title: "Open the guide", how: "Make a T with your hands to see every gesture" },
 ];
 const STUCK = 15;   // seconds on one step before it moves on by itself
 const FADE = 0.45;  // seconds a done card takes to fade out before the next one fades in
 const NICE = 3;     // seconds between a gesture done and the next step (a breather; the next one is named)
 
-export function createPractice({ $, sound, onDone }) {
+export function createPractice({ $, sound, onDone, skip = [] }) {
+  // Steps left out for this show (sowing, when the helpers plant instead).
+  const STEPS = ALL_STEPS.filter((s) => !skip.includes(s.anim));
   let step = -1;
   let t = 0;
+  let tryingAt = -10;
   let doneAt = -1;   // t when the current step was done, or -1
   let raf = 0;
 
@@ -55,6 +58,7 @@ export function createPractice({ $, sound, onDone }) {
     render();
     // The card stays in the middle, where it can't be missed; the new one fades in.
     delete el.dataset.fade;
+    tryingAt = -10;
   }
 
   function finish() {
@@ -91,6 +95,8 @@ export function createPractice({ $, sound, onDone }) {
       cancelAnimationFrame(raf);
     },
     active: () => step >= 0,
+    // Ends it now, with the hand-off (the guide, the last step, was closed).
+    end() { if (step >= 0) finish(); },
     current: () => (step >= 0 ? STEPS[step].anim : null),
     did,
     // Every frame while playing. `seen` says what the camera reads right now.
@@ -98,6 +104,15 @@ export function createPractice({ $, sound, onDone }) {
       if (step < 0) return;
       t += dt;
       const anim = STEPS[step].anim;
+      // While they're mid-gesture the card goes see-through, and comes back a moment after.
+      // (Not in the first moment of a step, so they can read it first.)
+      if (seen.trying && doneAt < 0 && t > 1.5) tryingAt = t;
+      el.dataset.trying = String(doneAt < 0 && t - tryingAt < 0.8);
+      // Look around: two fists don't drag; say so while they're both up.
+      if (anim === "look" && doneAt < 0) {
+        const how = seen.fists >= 2 ? "Just one fist! Drop the other hand." : STEPS[step].how;
+        if ($("practice-how").textContent !== how) $("practice-how").textContent = how;
+      }
       if (doneAt < 0) {
         if ((anim === "sun" && seen.sun) || (anim === "rain" && seen.rain) || (anim === "pick" && seen.plantCard)) did(anim);
         else if (t > STUCK) {

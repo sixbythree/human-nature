@@ -15,7 +15,7 @@ import { createCharacter, newLook } from "./character.js";
 import { paint, geminiKey } from "./paint.js";
 import { SPECIES } from "./plants.js";
 import { FRUIT_NAMES } from "./farm.js";
-import { drawThumbsUp } from "./hand-art.js";
+import { drawThumbsUp, drawHand, POSES } from "./hand-art.js";
 import { makeCard, download } from "./card.js";
 
 export const SHOW = !new URLSearchParams(location.search).has("classic");
@@ -43,6 +43,8 @@ async function db() {
   if (!conf || !window.firebase) return null;
   const app = firebase.apps.find((a) => a.name === "show") || firebase.initializeApp(conf, "show");
   const auth = app.auth();
+  // Wait for a saved sign-in (the gallery admin's) to come back before signing in anonymously.
+  await new Promise((resolve) => { const off = auth.onAuthStateChanged(() => { off(); resolve(); }); });
   if (!auth.currentUser) await auth.signInAnonymously();
   fb = app.firestore();
   return fb;
@@ -305,7 +307,7 @@ function setStage(next) {
   stage = next;
   // The name and email box: in the visit panel while playing, on the goodbye screen after.
   if (next === "goodbye") $("goodbye-email").after($("keep-form"));
-  else if (next === "playing") $("done-button").before($("keep-form"));
+  else if (next === "playing") $("visit-panel").append($("keep-form"));
   document.body.dataset.stage = next;
   $("show-opening").hidden = next !== "opening";
   $("show-goodbye").hidden = next !== "goodbye";
@@ -385,6 +387,7 @@ async function toGoodbye() {
   if (stage !== "playing") return;
   gestures?.unlock?.();      // the next person's two thumbs up locks on
   setStage("goodbye");
+  goneFor = 0;
   // Their cartoon (the character drawn from how they look), before the garden lets it go.
   $("goodbye-cartoon").hidden = !hooks.drawCartoon?.($("goodbye-cartoon"));
   hooks.onGoodbye?.();
@@ -401,13 +404,15 @@ async function toGoodbye() {
   const seeds = Object.entries(v.seeds).filter(([, n]) => n > 0);
   $("goodbye-haul").innerHTML = fruit.length
     ? `<p>You picked ${fruit.map(([s, n]) => fruitWords(s, n)).join(", ")}.</p><p>You're taking home ${seeds.map(([s, n]) => `${n} ${SPECIES[s].name.toLowerCase()}`).join(", ")} seeds.</p>`
-    : `<p>You tended the garden for the next person. Thank you.</p><p>Your portrait and a guide to every plant in it are yours to take home.</p>`;
+    : `<p>You tended the garden for the next person. Thank you.</p><p>Your portrait and garden title are yours to take home.</p>`;
   $("goodbye-qr").innerHTML = "";
   $("goodbye-link-state").textContent = "Saving your garden…";
   $("goodbye-email").hidden = !cfg().emailjs;
   $("email-state").textContent = "";
   $("email-input").value = "";
-  const url = `${cfg().takeHomeBase}?v=${v.id}`;
+  // The code opens the gardeners gallery with their own card first (?v=<id>); from there they
+  // save their picture and see what they harvested.
+  const url = `${cfg().gardenersUrl || cfg().takeHomeBase}?v=${v.id}`;
   try {
     const d = await db();
     if (!d) throw new Error("Firebase isn't set up in show-config.js");
@@ -442,7 +447,7 @@ async function toGoodbye() {
   }
 }
 
-// The "connect with me" QR code on the opening screen's junk shelf.
+// The gardeners-gallery QR code on the opening screen's junk shelf.
 function shelfQr() {
   const svg = qrSvg(cfg().connectUrl);
   if (!svg) return;
@@ -502,8 +507,9 @@ function dwell(dt, c) {
   }
   if (!over) return;
   dwellT += dt;
-  over.style.setProperty("--dwell", String(Math.min(1, dwellT / DWELL)));
-  if (dwellT >= DWELL) {
+  const need = Number(over.dataset.dwellTime) || DWELL;
+  over.style.setProperty("--dwell", String(Math.min(1, dwellT / need)));
+  if (dwellT >= need) {
     dwellT = -1.5;
     over.click();
   }
@@ -544,28 +550,84 @@ export function frame(dt, c) {
     $("away-banner").hidden = !warn;
     if (warn) $("away-text").textContent = `Going back to the start in ${Math.max(1, Math.ceil(leaveAfter - goneFor))}…`;
     if (goneFor > leaveAfter) toGoodbye();
+  } else if (stage === "goodbye") {
+    // The goodbye screen stays while someone is there (scanning the code); 15 s with nobody
+    // in view, and it goes back to the start. Next person, N, Enter or Space go at once.
+    goneFor = someone ? 0 : goneFor + dt;
+    const idleAfter = cfg().goodbyeIdle || 15;
+    const warn = goneFor > idleAfter - 5;
+    $("away-banner").hidden = !warn;
+    if (warn) $("away-text").textContent = `Going back to the start in ${Math.max(1, Math.ceil(idleAfter - goneFor))}…`;
+    if (goneFor > idleAfter) toOpening();
   }
-  // The goodbye screen stays until someone presses "Next person" (or N): no timer.
-  if (stage !== "playing") $("away-banner").hidden = true;
+  if (stage === "opening") $("away-banner").hidden = true;
+  // How to leave: in the corner while playing (not during the practice round), the gesture
+  // drawn moving; it lights up while someone holds it.
+  const leaving = stage === "playing" && !hooks.practicing?.();
+  $("done-button").hidden = !leaving;
+  if (leaving) {
+    const cv = $("exit-pic");
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    drawLeaveHand(ctx, performance.now() / 1000, (st?.exitProgress || 0));
+    $("done-button").dataset.on = String((st?.exitProgress || 0) > 0.05);
+  }
   thumbsMeter(st);
   dwell(dt, c);
 }
 
+// The leave hint's picture: one big open hand rising up and holding, with a ring that fills
+// (as they hold it for real, the ring shows their own progress).
+function drawLeaveHand(ctx, t, held) {
+  const p = (t % 2.6) / 2.6;
+  const up = held > 0.05 ? 1 : Math.min(1, p / 0.35) ** 0.6;
+  drawHand(ctx, { x: 82, y: 190 - up * 62, size: 50, side: "right", pose: POSES.open });
+  const k = held > 0.05 ? held : p > 0.35 ? Math.min(1, (p - 0.35) / 0.5) : 0;
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineWidth = 9;
+  ctx.strokeStyle = "rgba(38,48,31,0.15)";
+  ctx.beginPath(); ctx.arc(160, 48, 24, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = "#f2c84b";
+  ctx.beginPath(); ctx.arc(160, 48, 24, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+
 // While someone holds a thumbs-up, a meter at the top fills, so they know it's being read.
-let thumbsPicDrawn = false;
+let thumbsPicDrawn = "";
+let farThumbAt = -10;
+function drawThumbsPic(kind) {
+  if (thumbsPicDrawn === kind) return;
+  const cv = $("thumbs-pic");
+  const ctx = cv.getContext("2d");
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  if (kind === "hand") drawHand(ctx, { x: 100, y: 130, size: 40, side: "right", pose: POSES.open });
+  else drawThumbsUp(ctx, 100, 126, 40);
+  thumbsPicDrawn = kind;
+}
 function thumbsMeter(st) {
-  const k = st?.thumbsProgress || 0;
   const starting = st?.thumbsStarting;
+  // Ending: two thumbs up, or one open hand held up high, whichever is further along.
+  const hand = !starting && (st?.exitProgress || 0) > (st?.thumbsProgress || 0);
+  const k = hand ? st.exitProgress : st?.thumbsProgress || 0;
   // Starting counts on the opening and goodbye screens; finishing only while playing.
   const show = k > 0.08 && (starting ? stage === "opening" : stage === "playing" && !hooks.practicing?.());
-  $("thumbs-meter").hidden = !show;
-  if (!show) return;
-  if (!thumbsPicDrawn) {
-    const ctx = $("thumbs-pic").getContext("2d");
-    drawThumbsUp(ctx, 100, 126, 40);
-    thumbsPicDrawn = true;
+  // A thumbs-up held too far back (close to the body) doesn't count: say so, for a moment.
+  const t = performance.now() / 1000;
+  if (stage === "opening" && st?.farThumbs > 0) farThumbAt = t;
+  const reach = !show && stage === "opening" && t - farThumbAt < 1.5;
+  $("thumbs-meter").hidden = !show && !reach;
+  $("thumbs-meter").dataset.reach = String(reach);
+  if (reach) {
+    drawThumbsPic("thumbs");
+    $("thumbs-text").textContent = "Reach your thumbs out toward the screen!";
+    $("thumbs-fill").style.width = "0%";
+    return;
   }
-  $("thumbs-text").textContent = starting ? "Hold it… starting your visit" : "Keep both thumbs up to finish your visit…";
+  if (!show) return;
+  drawThumbsPic(hand ? "hand" : "thumbs");
+  $("thumbs-text").textContent = starting ? "Hold it… starting your visit" : hand ? "Keep your hand up to finish your visit…" : "Keep both thumbs up to finish your visit…";
   $("thumbs-fill").style.width = `${Math.round(k * 100)}%`;
 }
 
@@ -599,7 +661,7 @@ export async function begin(g, h = {}) {
   });
   // The two thumbs up drawn on the opening banner.
   drawThumbsUp($("cta-thumbs").getContext("2d"), 100, 85, 42);
-  // The "connect with me" code on the junk shelf (the QR library may still be loading).
+  // The gardeners-gallery code on the junk shelf (the QR library may still be loading).
   shelfQr();
   window.addEventListener("load", shelfQr);
   toOpening();
@@ -629,6 +691,28 @@ export async function watchVisits(cb, limit = 300) {
   if (!d) throw new Error("not set up");
   return d.collection("visits").orderBy("createdAt", "desc").limit(limit)
     .onSnapshot((snap) => cb(snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }))), (e) => { console.error(e); cb(null); });
+}
+
+// Gallery admin: one email/password account (login in tools/.admin-login, not in the repo);
+// Firestore rules let only it delete visits.
+const ADMIN_EMAIL = "admin@human-nature-garden.firebaseapp.com";
+export async function adminSignIn(password) {
+  const d = await db();
+  if (!d) throw new Error("not set up");
+  await firebase.app("show").auth().signInWithEmailAndPassword(ADMIN_EMAIL, password);
+}
+export async function adminSignOut() {
+  await firebase.app("show").auth().signOut();
+  fb = null;
+}
+export async function isAdmin() {
+  const d = await db();
+  return !!d && firebase.app("show").auth().currentUser?.email === ADMIN_EMAIL;
+}
+export async function deleteVisit(id) {
+  const d = await db();
+  if (!d) throw new Error("not set up");
+  await d.collection("visits").doc(id).delete();
 }
 
 // The take-home page reads this too.

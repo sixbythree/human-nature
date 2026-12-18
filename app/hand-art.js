@@ -1,6 +1,6 @@
 // Drawn hands in the garden's own style (flat cream shapes with an ink outline), for the
 // gestures card's little animations and for the pictures that stand in for the tracked hands
-// while you pray for rain or stretch your hands out for the sun.
+// while you pray for rain or raise your hands for the sun.
 //
 // drawHand works in "palm units": the palm is about 1 wide and 1 tall, the wrist at (0, 0)
 // and the fingers pointing up (-y). A right hand (as you see your own, palm out, in a mirror)
@@ -252,22 +252,20 @@ const H = 140;
 const loop = (t, len) => (t % len) / len;
 
 export const CARD_ANIMS = {
-  // Open hands stretching out and up, and the sun coming up.
+  // Both hands rising straight up, open, and the sun coming up between them.
   sun(ctx, t) {
     const p = loop(t, 3.2);
     const up = ease(p / 0.4);
-    const out = up;
-    const pose = blend(POSES.flat, POSES.open, up);
     if (p > 0.35) {
       ctx.save();
       ctx.globalAlpha = ease((p - 0.35) / 0.15) * (p > 0.92 ? 1 - (p - 0.92) / 0.08 : 1);
-      sunDisc(ctx, W / 2, 36, 15, t);
+      sunDisc(ctx, W / 2, 34, 15, t);
       ctx.restore();
     }
-    const y = lerp(128, 92, up);
-    const dx = lerp(22, 62, out);
-    drawHand(ctx, { x: W / 2 - dx, y, size: 30, angle: lerp(0, -0.45, out), side: "left", pose });
-    drawHand(ctx, { x: W / 2 + dx, y, size: 30, angle: lerp(0, 0.45, out), side: "right", pose });
+    const y = lerp(150, 78, up);
+    const dx = 40;
+    drawHand(ctx, { x: W / 2 - dx, y, size: 30, angle: lerp(0.12, -0.05, up), side: "left", pose: POSES.open });
+    drawHand(ctx, { x: W / 2 + dx, y, size: 30, angle: lerp(-0.12, 0.05, up), side: "right", pose: POSES.open });
   },
 
   rain(ctx, t) {
@@ -438,6 +436,24 @@ export const CARD_ANIMS = {
     const lift = Math.sin(p * Math.PI * 2) * 4;
     drawThumbsUp(ctx, W / 2, 122 + lift, 40);
   },
+  // One open hand, all five fingers out, raised up high and held: finish your visit.
+  five(ctx, t) {
+    const p = loop(t, 2.6);
+    const up = ease(p / 0.35);
+    drawHand(ctx, { x: W / 2, y: lerp(160, 112, up), size: 34, side: "right", pose: POSES.open });
+    // A "hold" ring filling once it's up.
+    if (p > 0.35) {
+      const k = Math.min(1, (p - 0.35) / 0.5);
+      ctx.save();
+      ctx.strokeStyle = "#f2c84b";
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(W / 2 + 62, 40, 18, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  },
   // Holding up one, two, three, four fingers in turn: how the card's pages turn.
   fingers(ctx, t) {
     const n = Math.floor(loop(t, 4.8) * 4);
@@ -459,8 +475,10 @@ export const CARD_ANIMS = {
   t(ctx, t) {
     const p = loop(t, 2.8);
     const k = ease(p / 0.35);
-    drawHand(ctx, { x: W / 2, y: 136, size: 28, side: "right", pose: POSES.flat });
-    drawHand(ctx, { x: lerp(W / 2 + 70, W / 2 + 40, k), y: lerp(60, 42, k), size: 26, angle: -Math.PI / 2, side: "left", pose: POSES.flat });
+    // The stem: one flat hand, fingers up. The bar: the other flat hand comes in and lies
+    // across the stem's fingertips, centred, so together they make a T.
+    drawHand(ctx, { x: W / 2, y: 140, size: 28, side: "right", pose: POSES.flat });
+    drawHand(ctx, { x: lerp(W / 2 + 80, W / 2 + 24, k), y: lerp(36, 74, k), size: 26, angle: -Math.PI / 2, side: "left", pose: POSES.flat });
   },
 };
 

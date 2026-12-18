@@ -72,30 +72,25 @@ function showPortrait(visit) {
 }
 
 function render(visit, id) {
-  const mine = new Set();
   if (visit) {
     $("state").hidden = true;
     showPortrait(visit);
-    const fruit = Object.entries(visit.fruit || {}).filter(([, n]) => n > 0);
-    const seeds = Object.entries(visit.seeds || {}).filter(([, n]) => n > 0);
-    for (const [s] of [...fruit, ...seeds]) mine.add(s);
-    for (const [s, n] of Object.entries(visit.sowed || {})) if (n > 0) mine.add(s);
+    // A gardener's page shows only what they harvested, not the whole garden.
+    const fruit = Object.entries(visit.fruit || {}).filter(([s, n]) => n > 0 && SPECIES[s]).sort((a, b) => b[1] - a[1]);
+    const seeds = Object.entries(visit.seeds || {}).filter(([s, n]) => n > 0 && SPECIES[s]);
     $("haul").innerHTML = fruit.length
-      ? `<p>At the Winter Show you picked ${fruit.map(([s, n]) => words(s, n)).join(", ")}, and took home ${seeds.map(([s, n]) => `${n} ${SPECIES[s].name.toLowerCase()}`).join(", ")} seeds.</p>`
+      ? `<p>At the Winter Show you picked ${fruit.map(([s, n]) => words(s, n)).join(", ")}${seeds.length ? `, and took home ${seeds.map(([s, n]) => `${n} ${SPECIES[s].name.toLowerCase()}`).join(", ")} seeds` : ""}.</p>`
       : `<p>You tended the ITP garden at the Winter Show and left it growing for the next person.</p>`;
-    if (mine.size) {
-      $("yours-section").hidden = false;
-      $("yours").innerHTML = [...mine].filter((s) => PLANT_INFO[s]).map((s) => {
-        const tag = visit.seeds?.[s] ? `Your seeds · ${visit.seeds[s]}` : visit.fruit?.[s] ? "You picked it" : "You planted it";
-        return card(s, { yours: tag });
-      }).join("");
-      $("others-title").textContent = "The rest of the garden";
-    }
-  } else {
-    $("title").textContent = "The ITP garden";
-    $("state").textContent = id ? "We couldn't find that visit, but here is every plant in the garden." : "Every plant that grows in Human Nature, with real photos.";
+    const picked = fruit.filter(([s]) => PLANT_INFO[s]);
+    $("yours-section").hidden = !picked.length;
+    $("yours-title").textContent = "What you harvested";
+    $("yours").innerHTML = picked.map(([s, n]) => card(s, { yours: `You picked ${words(s, n)}` })).join("");
+    $("others-section").hidden = true;
+    return;
   }
-  $("others").innerHTML = Object.keys(PLANT_INFO).filter((s) => !mine.has(s)).map((s) => card(s, { full: false })).join("");
+  $("title").textContent = "The ITP garden";
+  $("state").textContent = id ? "We couldn't find that visit, but here is every plant in the garden." : "Every plant that grows in Human Nature, with real photos.";
+  $("others").innerHTML = Object.keys(PLANT_INFO).map((s) => card(s, { full: false })).join("");
 }
 
 // The Firebase scripts load with defer, after this module may start.

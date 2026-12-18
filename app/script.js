@@ -16,10 +16,14 @@ import { createPractice } from "./practice.js";
 // click or key press, so it starts on the first one. V mutes.
 const sound = createSound();
 // Each visit starts with a practice round of the gestures (see practice.js).
+// The show leaves sowing to the helpers (showConfig.helpersSow), so it has no sow step.
+const HELPERS_SOW = show.SHOW && window.showConfig?.helpersSow !== false;
+if (HELPERS_SOW) document.body.dataset.helpersSow = "true";
 const practice = createPractice({
   $: (id) => document.getElementById(id),
   sound,
-  onDone: () => { if (show.playing()) toast("You're ready! Make a T any time to see the gestures again. Thumbs up when you're done.", "good"); },
+  skip: HELPERS_SOW ? ["sow"] : [],
+  onDone: () => { if (show.playing()) toast("You're ready! Make a T any time to see the gestures again. When you're done, hold one open hand up high.", "good"); },
 });
 for (const ev of ["pointerdown", "keydown", "touchstart"]) window.addEventListener(ev, () => sound.start(), { passive: true });
 const SHOW = show.SHOW;
@@ -632,7 +636,7 @@ function drawDebug() {
     `hover to select: ${dwellOn ? "on" : "off"}`,
     // Each hand: settled pose (raw this frame), finger bends index/middle/ring/pinky in degrees
     // (straight < 70, curled > 140), thumb-to-index gap and index-tip-to-palm, in palm sizes.
-    ...(d.hands || []).map((h, i) => `hand ${i + 1}: ${h.pose.toUpperCase()} (raw ${h.raw}) · size ${(h.size ?? 0).toFixed(3)} · bend ${h.bend.map((b) => Math.round(b)).join("/")} · touch ${h.touch.toFixed(2)} · tip-palm ${h.tipPalm.toFixed(2)} · fold ${h.fold3.toFixed(2)} 3D / ${h.fold2.toFixed(2)} flat · index ${h.idxFold3.toFixed(2)} / ${h.idxFold2.toFixed(2)} (fist < 1) · out ${h.out.map((o) => (o ? "▲" : "·")).join("")} · thumb ${h.thumbUp ? "UP" : "no"} (${h.folded} folded, len ${(h.thumbLen ?? 0).toFixed(2)})${h.has3D ? "" : " · 2D only"}`),
+    ...(d.hands || []).map((h, i) => `hand ${i + 1}: ${h.pose.toUpperCase()} (raw ${h.raw}) · size ${(h.size ?? 0).toFixed(3)} · bend ${h.bend.map((b) => Math.round(b)).join("/")} · touch ${h.touch.toFixed(2)} · tip-palm ${h.tipPalm.toFixed(2)} · fold ${h.fold3.toFixed(2)} 3D / ${h.fold2.toFixed(2)} flat · index ${h.idxFold3.toFixed(2)} / ${h.idxFold2.toFixed(2)} (fist < 1) · out ${h.out.map((o) => (o ? "▲" : "·")).join("")} · thumb ${h.thumbUp ? "UP" : "no"} (${h.folded} folded, len ${(h.thumbLen ?? 0).toFixed(2)}, clear of fingers ${(h.thumbGap ?? 0).toFixed(2)} (up > 0.3))${h.has3D ? "" : " · 2D only"}`),
   ];
   // Off the playing screen the canvas is covered, so the lines go in a box on top instead.
   const box = $("debug-text");
@@ -1049,44 +1053,42 @@ function computeBeds() {
       });
     }
   }
-  for (const b of out) {
-    if (bedsSeen.has(b.family)) continue;
-    bedsSeen.add(b.family);
-    if (bedsAt >= 0) { const n = b.family.replace(" (succulents)", ""); toast(`${/^[AEIOU]/.test(n) ? "An" : "A"} ${n} bed! ${FAMILY_FACTS[b.family] || ""}`, "good"); }
-  }
   beds = out;
+  // A posted sign stays while its bed is there; a bed that's gone takes its sign with it.
+  posted = posted.filter((sg) => beds.some((b) => inBed(b, sg)));
+  // Without helpers (the classic game), signs go up by themselves.
+  if (!SHOW) for (const b of beds) if (!posted.some((sg) => inBed(b, sg))) postSign(null, signSpot(b));
+}
+
+// Bed signs are put up by the helpers: a bed without one is a job (see helpers.js), and the
+// sign stands where the helper put it.
+let posted = [];
+const inBed = (b, sg) => sg.family === b.family && sg.x >= b.x0 - 0.06 && sg.x <= b.x1 + 0.06 && sg.z >= b.z0 - 0.06 && sg.z <= b.z1 + 0.06;
+const signSpot = (b) => ({ family: b.family, x: b.x0 + 0.03, z: b.z1 });
+function signJob() {
+  const b = beds.find((bd) => !posted.some((sg) => inBed(bd, sg)));
+  return b ? signSpot(b) : null;
+}
+function postSign(h, job) {
+  const b = beds.find((bd) => bd.family === job.family && !posted.some((sg) => inBed(bd, sg)) && job.x >= bd.x0 - 0.1 && job.x <= bd.x1 + 0.1);
+  if (!b) return;
+  posted.push({ ...job });
+  if (bedsSeen.has(b.family)) return;
+  bedsSeen.add(b.family);
+  const n = b.family.replace(" (succulents)", "");
+  toast(`${h?.look?.name ? `${h.look.name} put up a sign: ` : ""}${/^[AEIOU]/.test(n) ? "an" : "a"} ${n} bed! ${FAMILY_FACTS[b.family] || ""}`, "good");
 }
 
 function drawBeds() {
   const now = env.time;
+  // Work out the beds once a second.
   if (bedsAt < 0 || now - bedsAt > 1) { computeBeds(); bedsAt = now; }
-  ctx.save();
-  for (const b of beds) {
-    const pts = [project(b.x0, b.z0), project(b.x1, b.z0), project(b.x1, b.z1), project(b.x0, b.z1)];
-    if (pts[1].x < -20 || pts[0].x > W + 20) continue;
-    // Rounded corners: a path through the edge midpoints, curving at each corner.
-    ctx.beginPath();
-    for (let i = 0; i < 4; i++) {
-      const a = pts[i], n = pts[(i + 1) % 4];
-      const m = { x: (a.x + n.x) / 2, y: (a.y + n.y) / 2 };
-      if (i === 0) ctx.moveTo((pts[3].x + a.x) / 2, (pts[3].y + a.y) / 2);
-      ctx.quadraticCurveTo(a.x, a.y, m.x, m.y);
-    }
-    ctx.closePath();
-    ctx.fillStyle = rgba(mix("#5b4128", b.tint, 0.18), 0.42 + env.rain * 0.15);
-    ctx.fill();
-    ctx.lineWidth = Math.max(1.5, pts[2].unit * 0.014);
-    ctx.strokeStyle = rgba(b.tint, 0.75);
-    ctx.setLineDash([pts[2].unit * 0.04, pts[2].unit * 0.03]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
-  ctx.restore();
+  // Beds are no longer drawn as patches (it made the garden busy); only their signs show.
 }
 
 // A bed's sign: a stake at the front left corner, drawn with the plants so depth is right.
 function bedSigns() {
-  return beds.map((b) => ({ z: b.z1, bed: b }));
+  return posted.map((sg) => ({ z: sg.z, bed: { ...BED_STYLE[sg.family], x0: sg.x - 0.03, z1: sg.z } }));
 }
 
 function drawBedSign(b) {
@@ -1803,6 +1805,11 @@ const helpers = createHelpers({
   pests: () => creatures.pests,
   shoo: (plant) => creatures.shoo(null, plant),
   pickFruit: (p, name) => pick(p, "helper", name),
+  // The show: helpers do the sowing (HELPERS_SOW), keeping the field growing.
+  plantSpot: (h) => (HELPERS_SOW && show.playing() ? helperPlantSpot(h) : null),
+  plantSeed: (h, x, z) => helperPlant(h, x, z),
+  signJob: () => (show.playing() ? signJob() : null),
+  postSign: (h, job) => postSign(h, job),
   water: (p, amount) => { if (!p.wateringSound || performance.now() - p.wateringSound > 2600) { p.wateringSound = performance.now(); sound.play("water"); } p.water = Math.min(1, p.water + amount); },
   watered: (p, name) => { tally.watered++; toast(`${name || "A garden helper"} watered the ${SPECIES[p.species].name.toLowerCase()}.`, "good"); },
   arrived: (name) => toast(`${name} came by to check on the garden.`),
@@ -1827,6 +1834,14 @@ function fanGust(sx, sy) {
   if (fell > 0) setTimeout(() => sound.play("fall"), 200);
   tally.knocked += Math.max(0, fell);
   if (fell > 0) toast(fell === 1 ? "Whoa! The gust knocked a helper on their butt." : "Whoa! The gust knocked them over.", "good");
+  // The wind also blows the bugs away.
+  const blown = creatures.blow(sx, sx < W / 2 ? 1 : -1);
+  if (blown > 0) {
+    tally.shooed += blown;
+    show.act("shooed", blown);
+    setTimeout(() => sound.play("flee"), 150);
+    if (fell <= 0) toast(blown === 1 ? "Whoosh! The wind blew a bug away." : `Whoosh! The wind blew ${blown} bugs away.`, "good");
+  }
 }
 
 
@@ -1975,6 +1990,36 @@ function updateGifts(dt) {
   wildSeen.add(species);
   if (first) sound.play("unlock");
   toast(first ? `${h.look.name} planted ${a(SPECIES[species].name.toLowerCase())}. A new plant group: ${FAMILIES[species] || "new"}!` : `${h.look.name} planted ${a(SPECIES[species].name.toLowerCase())}.`, "good");
+}
+
+// Helpers sow in the show. They keep the field to about HELPER_FILL plants, planting a crop at
+// a free spot near where they are; it says "Planted by <name>" on its card.
+const HELPER_FILL = 46;
+const roomAt = (x, z) => !field.plants.some((p) => !p.cut && Math.abs(p.x - x) < 0.06 && Math.abs(p.z - z) < 0.07)
+  && !field.seeds.some((q) => Math.abs(q.x - x) < 0.06 && Math.abs(q.z - z) < 0.07);
+function helperPlantSpot(h) {
+  const living = field.plants.filter((p) => !p.cut).length;
+  if (living + field.seeds.length >= Math.min(HELPER_FILL, MAX_PLANTS)) return null;
+  for (let i = 0; i < 14; i++) {
+    const x = Math.max(0.08, Math.min(WORLD - 0.08, h.x + (Math.random() - 0.5) * 0.9));
+    const z = 0.2 + Math.random() * 0.62;
+    if (roomAt(x, z)) return { x, z };
+  }
+  return null;
+}
+let helperSownToast = 0;
+function helperPlant(h, x, z) {
+  const living = field.plants.filter((p) => !p.cut).length;
+  if (living + field.seeds.length >= MAX_PLANTS || !roomAt(x, z)) return;
+  const species = CROPS[Math.floor(Math.random() * CROPS.length)];
+  const at = project(x, z);
+  field.seeds.push({ x, z, t: 0, dur: 0.5, fromX: at.x, fromY: at.y - at.unit * 0.35, arc: 0, species, by: { look: h.look, shirt: h.shirt, pants: h.pants, at: -1, name: h.look.name } });
+  sound.play("sow");
+  // Say so now and then, not every time.
+  if (performance.now() - helperSownToast > 25000) {
+    helperSownToast = performance.now();
+    toast(`${h.look.name || "A garden helper"} planted ${a(SPECIES[species].name.toLowerCase())}.`, "good");
+  }
 }
 
 // A bird over the field drops a seed. Often it's a wild plant you can't choose yourself.
@@ -2159,7 +2204,7 @@ function frame(nowMs) {
   updateDwell(dt, c, hover);
   updateInfoAway(dt, c, hover);
   updateNudges(dt);
-  practice.tick(dt, { sun: !!(input.sunKey || gestures?.state.sun), rain: !!(input.rainKey || gestures?.state.active === "rain"), plantCard: !!infoPlant });
+  practice.tick(dt, { sun: !!(input.sunKey || gestures?.state.sun), rain: !!(input.rainKey || gestures?.state.active === "rain"), plantCard: !!infoPlant, fists: (gestures?.state.debug.hands || []).filter((h) => h.pose === "fist").length, trying: practiceTrying() });
   renderMeters();
   drawDwell(c);
   drawDebug();
@@ -2613,6 +2658,8 @@ $("start-camera").addEventListener("click", async () => {
   gestures = createGestures({
     // In the show, only the hands of whoever gave two thumbs up are tracked (see gestures.js).
     lockHands: SHOW,
+    // The show: no sowing by gesture (OK sign, peace sign); the helpers plant instead.
+    seedGestures: !HELPERS_SOW,
     video: $("video"),
     view: () => ({ w: W, h: H }),
     onEvent: onGesture,
@@ -2628,7 +2675,7 @@ $("start-camera").addEventListener("click", async () => {
     if (ref) gestures.setHeightRef(ref);
   }
   try {
-    const sunHint = () => toast("Stretch your hands and arms out wide to bring out the sun.");
+    const sunHint = () => toast("Raise both hands up high to bring out the sun.");
     // The opening screen goes up right away; the models finish loading behind it.
     if (SHOW) show.begin(gestures, {
       onRestart: restartGarden,
@@ -2715,6 +2762,8 @@ function closeControls() {
   $("controls").hidden = true;
   stopCard();
   if (paused && pausedBy === "guide") setPaused(false, "guide");
+  // The guide is the practice round's last step: closing it ends the practice.
+  if (practice.current() === "t") practice.end();
 }
 
 // ---------- the gestures card's two pages ----------
@@ -2781,8 +2830,10 @@ function updateWeather(dt) {
   const w = avgWater();
   sunGoneFor = env.sun > 0.3 ? 0 : sunGoneFor + dt;
   const cooling = sunGoneFor > HEAT_KEEP ? (1 - env.sun) / HEAT_COOL : 0;
-  env.heat = Math.max(0, Math.min(1, env.heat + dt * (env.sun / HEAT_FILL - cooling)));
-  const soaking = env.rain > 0.3 && (w === null || w > 0.9);
+  // During the practice round heat and soak don't build up (they're only trying it out).
+  const learning = practice.active();
+  env.heat = Math.max(0, Math.min(1, env.heat + dt * (learning ? -1 / HEAT_COOL : env.sun / HEAT_FILL - cooling)));
+  const soaking = !learning && env.rain > 0.3 && (w === null || w > 0.9);
   env.soak = Math.max(0, Math.min(1, env.soak + dt * (soaking ? env.rain / SOAK_FILL : -1 / SOAK_DRAIN)));
   env.scorch = smooth(0.8, 1, env.heat);
   env.drown = smooth(0.8, 1, env.soak);
@@ -2818,7 +2869,8 @@ function nudge(icon, title, sub, tone = "good") {
 }
 function updateNudges(dt) {
   nudges.cooldown = Math.max(0, nudges.cooldown - dt);
-  if (!show.playing()) return;
+  // No "too much rain / sun" warnings during the practice round: they're just trying it out.
+  if (!show.playing() || practice.active()) return;
   const w = avgWater();
   const live = field.plants.filter((p) => !p.cut && !p.dead);
   const crops = live.filter((p) => SPECIES[p.species].kind !== "weed" && !p.barren && !p.spent);
@@ -2848,13 +2900,27 @@ function updateNudges(dt) {
   if (env.soak < 0.4) nudges.drown = false;
 }
 
+// Is the visitor trying a gesture right now (hands up, forming the sun, praying, pointing,
+// dragging, a T)? The practice card fades back so they can see what they're doing.
+function practiceTrying() {
+  const st = gestures?.state;
+  if (!st) return false;
+  const d = st.debug || {};
+  // Hands up in front of the camera counts as trying too: that's when they're watching the garden.
+  return !!(st.handsSeen > 0 || st.active || st.sun || st.oProgress > 0.05 || d.o?.rays || d.pray || d.handPray || d.handRays || d.t || input.sunKey || input.rainKey);
+}
+
 // Show operator: Shift+R clears the shared garden back to bare ground.
 function restartGarden() {
   if (!confirm("Clear the whole ITP garden and start again from bare ground?")) return;
   newLandField();
+  posted = [];
+  bedsSeen.clear();
+  // A fresh day: today's Top Harvester record starts over too.
+  try { localStorage.removeItem("human-nature-best"); } catch {}
   hideInfo();
   save();
-  toast("Bare ground again. Sow something.");
+  toast(HELPERS_SOW ? "Bare ground again. The helpers will start planting." : "Bare ground again. Sow something.");
 }
 
 $("new-field").addEventListener("click", () => {

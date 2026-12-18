@@ -18,6 +18,15 @@
     * { box-sizing: border-box; }
     body { margin: 0; color: var(--text); background: #f4f2e8; line-height: 1.5; }
     main { width: min(1200px, 100%); margin: 0 auto; padding: 1.8rem 1.1rem 4rem; }
+    .hero { display: block; width: 100%; aspect-ratio: 2000 / 889; object-fit: cover; border-radius: 22px; box-shadow: 0 14px 36px rgb(40 50 30 / 16%); margin-bottom: 1.4rem; }
+    .slot { position: relative; display: flex; }
+    .slot > a { flex: 1; }
+    .del { position: absolute; top: 0.6rem; right: 0.6rem; padding: 0.4rem 0.8rem; border: 0; border-radius: 999px; background: #b3261e; color: #fff; font: 600 0.8rem "Inter", sans-serif; cursor: pointer; box-shadow: 0 4px 12px rgb(0 0 0 / 25%); }
+    .del:disabled { opacity: 0.6; cursor: wait; }
+    .admin { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0 0 1.2rem; padding: 0.8rem 1rem; border-radius: 14px; background: #fbe9c6; font-size: 0.9rem; }
+    .admin input { padding: 0.45rem 0.7rem; border: 1px solid rgb(31 42 28 / 25%); border-radius: 8px; font: inherit; }
+    .admin button { padding: 0.45rem 0.9rem; border: 0; border-radius: 999px; background: var(--text); color: #fdfcf6; font: 600 0.85rem "Inter", sans-serif; cursor: pointer; }
+    .admin[hidden] { display: none; }
     .kicker { margin: 0; color: var(--muted); font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; }
     h1 { margin: 0.3rem 0 0.4rem; font-family: "Caveat", cursive; font-weight: 700; line-height: 1; font-size: clamp(2.8rem, 9vw, 4.4rem); }
     .lede { margin: 0 0 1.6rem; max-width: 40rem; color: var(--muted); }
@@ -30,6 +39,10 @@
     .gardener div { padding: 0.8rem 1rem 1rem; }
     .gardener strong { display: block; font-family: "Caveat", cursive; font-size: 2rem; line-height: 1; }
     .gardener p { margin: 0.35rem 0 0; font-size: 0.88rem; }
+    .slot.me { grid-column: 1 / -1; max-width: 520px; }
+    .slot.me .gardener { box-shadow: 0 0 0 4px #f2c84b, 0 14px 30px rgb(40 50 30 / 18%); }
+    .gardener .you { display: block; padding: 0.55rem 1rem; background: #f2c84b; color: #1f2a1c; font-weight: 600; font-size: 0.9rem; }
+    .gardener .picked { color: var(--green); font-weight: 500; }
     .gardener .who { margin-top: 0.55rem; color: var(--muted); font-size: 0.78rem; }
     .gardener.new { animation: arrive 1.2s ease; }
     @keyframes arrive { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
@@ -41,9 +54,16 @@
 </head>
 <body>
   <main>
+    <img class="hero" src="gardeners-hero.jpg" alt="The ITP digi-garden: a window on ITP's 4th floor at 370 Jay St, looking out on a garden with a welcome sign">
     <p class="kicker">Human Nature · The ITP Garden · Winter Show</p>
     <h1>The gardeners</h1>
     <p class="lede">Everyone who grew the garden at 370 Jay St, with the title the garden gave them. <span id="count" class="count"></span></p>
+    <form id="admin" class="admin" hidden>
+      <span id="admin-state">Admin: sign in to delete visits.</span>
+      <input id="admin-password" type="password" placeholder="Password" autocomplete="current-password">
+      <button id="admin-go" type="submit">Sign in</button>
+      <button id="admin-out" type="button" hidden>Sign out</button>
+    </form>
     <p id="state" class="state">Finding the gardeners…</p>
     <section id="grid" class="grid" aria-live="polite"></section>
     <footer>Human Nature · ITP digi-garden · 370 Jay St, 4th floor · <a href="https://www.six-hq.com/">six-hq.com</a></footer>

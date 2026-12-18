@@ -11,3 +11,6 @@ SVG/
 
 # The garden saved by npm run dev (local only)
 saves/
+
+# Gallery admin login (never commit)
+tools/.admin-login

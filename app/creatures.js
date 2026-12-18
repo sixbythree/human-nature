@@ -218,6 +218,21 @@ export function createCreatures(api) {
     return best;
   }
 
+  // A gust of wind (the fan gesture) blows away every pest near it, the way the wind blows.
+  // Returns how many went.
+  function blow(sx, dir) {
+    const { W } = api.size();
+    let n = 0;
+    for (const p of [...pests]) {
+      const at = pestAt(p);
+      if (Math.abs(at.x - sx) > W * 0.4) continue;
+      pests.splice(pests.indexOf(p), 1);
+      fleeing.push({ kind: p.kind, x: at.x, y: at.y, s: at.s, vx: dir * 420, vy: -140, t: 0, dir });
+      n++;
+    }
+    return n;
+  }
+
   function pestAt(p) {
     const s = api.plantScreen(p.plant);
     const size = Math.max(6, s.unit * 0.065);
@@ -566,5 +581,5 @@ export function createCreatures(api) {
     pestIn = 25;
   }
 
-  return { update, draw, shoo, reset, pests };
+  return { update, draw, shoo, blow, reset, pests };
 }

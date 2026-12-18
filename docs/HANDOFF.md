@@ -12,7 +12,7 @@ Plain HTML/CSS/ES modules, no build step. Hosted on GitHub Pages from `main` (ht
 - `original/` — class version, frozen
 - `tools/serve.mjs` — dev server (`npm run dev`), saves the garden to `saves/` and head fits to `app/characters/head-fit.json` (`POST /api/head-fit`); refuses `.git`, `SVG/`, `saves/`, key files
 - `tools/fetch-plants.mjs` — fetch plant info for species missing from `plant-info.js` (`--all` refetches) · `tools/gemini-portrait.mjs` — try Gemini styles (`tools/gemini-test/` is gitignored) · `tools/gemini-art.mjs` — Garden Spirit character + plant growth strips, style ref `field-4x3.png` (output in gitignored `tools/gemini-art/out/`)
-- `firestore.rules`, `firebase.json`, `.firebaserc` — the show's Firebase project `human-nature-garden` (owned by Sammy's Google account); deploy with `firebase deploy --only firestore:rules,auth`
+- `firestore.rules`, `firebase.json`, `.firebaserc` — the show's Firebase project `human-nature-garden` (owned by Sammy's Google account); deploy with `firebase deploy --only firestore:rules,auth`. Auth: anonymous (show writes) + email/password (one gallery admin, `admin@human-nature-garden.firebaseapp.com`, password in gitignored `tools/.admin-login`; rules allow delete only for its uid)
 
 ## Run locally
 `npm run dev` then http://localhost:3000/app/ (show mode) or `/app/?classic`. `npx serve .` still works but doesn't save to disk. Camera needs localhost or https.

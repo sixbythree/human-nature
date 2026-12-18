@@ -123,13 +123,13 @@
     </nav>
     <div class="controls-page" data-page="1">
     <ul class="controls-grid">
-      <li><canvas data-anim="sun"></canvas><strong>Sun</strong><span>Stretch your hands and arms out wide</span></li>
+      <li><canvas data-anim="sun"></canvas><strong>Sun</strong><span>Raise both hands up high</span></li>
       <li><canvas data-anim="rain"></canvas><strong>Rain</strong><span>Put your hands together</span></li>
-      <li><canvas data-anim="sow"></canvas><strong>Sow</strong><span>Hold up an OK sign</span></li>
-      <li><canvas data-anim="seeds"></canvas><strong>Choose a seed</strong><span>Peace sign, slide, drop it</span></li>
+      <li class="sow-only"><canvas data-anim="sow"></canvas><strong>Sow</strong><span>Hold up an OK sign</span></li>
+      <li class="sow-only"><canvas data-anim="seeds"></canvas><strong>Choose a seed</strong><span>Peace sign, slide, drop it</span></li>
       <li><canvas data-anim="pick"></canvas><strong>Pick</strong><span>Point at a plant and hold</span></li>
       <li><canvas data-anim="cut"></canvas><strong>Cut weeds, shoo bugs</strong><span>Point at a weed, then chop. Chop near a bug to shoo it</span></li>
-      <li><canvas data-anim="look"></canvas><strong>Look around</strong><span>Fist, pull, let go</span></li>
+      <li><canvas data-anim="look"></canvas><strong>Look around</strong><span>One fist, pull, let go</span></li>
       <li><canvas data-anim="close"></canvas><strong>Close a card</strong><span>Close your pointing hand into a fist</span></li>
     </ul>
     </div>
@@ -141,7 +141,7 @@
     <div class="controls-bottom">
     <ul class="controls-foot">
       <li><canvas data-anim="fist"></canvas><span><strong>Fist</strong>back to the garden</span></li>
-      <li><canvas data-anim="thumbs"></canvas><span><strong>Thumbs up</strong>I'm done, finish my visit</span></li>
+      <li><canvas data-anim="five"></canvas><span><strong>To leave</strong>hold one open hand up high</span></li>
     </ul>
     <div id="controls-contact" class="controls-contact" hidden><div id="controls-qr"></div><span>Scan to see every gardener and their garden</span></div>
     </div>
@@ -164,11 +164,11 @@
   <section id="guide" class="guide" data-open="false" aria-label="Gestures">
     <button id="guide-toggle" class="guide-toggle" type="button" aria-expanded="false" aria-controls="guide-list">Gestures</button>
     <ul id="guide-list" class="guide-list">
-      <li><strong>Sun</strong> Stretch your hands and arms out wide, or make an O with your arms over your head <kbd>O</kbd></li>
+      <li><strong>Sun</strong> Raise both hands up high (or stretch your arms out wide) <kbd>O</kbd></li>
       <li><strong>Rain</strong> Praying hands: palms together in front of your chest <kbd>R</kbd></li>
       <li><strong>Seeds</strong> Hold an OK sign over the field (thumb and index touching, other fingers up): seeds fall from your fingers <kbd>S</kbd></li>
       <li><strong>Cut</strong> Pinch a plant, then karate chop: swing one flat hand down fast <kbd>C</kbd></li>
-      <li><strong>Look</strong> Close your fist and pull <kbd>drag</kbd></li>
+      <li><strong>Look</strong> Close one fist and pull <kbd>drag</kbd></li>
       <li><strong>Name / pick</strong> Point at a plant and hold, or pinch it (thumb and index touching, other fingers folded) to see what it is and pick ripe fruit; pinch empty ground or move away to close <kbd>click</kbd></li>
       <li><strong>Choose seeds</strong> Make a peace sign, move left or right, then drop it <kbd>1–0</kbd></li>
     </ul>
@@ -221,8 +221,8 @@
       <rect x="0" y="170" width="18" height="560" fill="#e9eaea" stroke="#26301f" stroke-width="3"/><rect x="300" y="170" width="18" height="560" fill="#e9eaea" stroke="#26301f" stroke-width="3"/><rect x="1300" y="170" width="18" height="560" fill="#e9eaea" stroke="#26301f" stroke-width="3"/><rect x="1582" y="170" width="18" height="560" fill="#e9eaea" stroke="#26301f" stroke-width="3"/>
       <rect x="0" y="726" width="1600" height="174" fill="#b9a88e"/>
       <rect x="1340" y="250" width="230" height="480" fill="#d3d6d8" stroke="#26301f" stroke-width="4"/><rect x="1352" y="270" width="96" height="60" fill="#f2c84b" stroke="#26301f" stroke-width="3"/><rect x="1460" y="270" width="96" height="60" fill="#5b8fd9" stroke="#26301f" stroke-width="3"/><rect x="1352" y="350" width="96" height="60" fill="#e05a4f" stroke="#26301f" stroke-width="3"/><rect x="1460" y="350" width="96" height="60" fill="#6bb36b" stroke="#26301f" stroke-width="3"/><rect x="1352" y="430" width="96" height="60" fill="#a46ad6" stroke="#26301f" stroke-width="3"/><rect x="1460" y="430" width="96" height="60" fill="#f08a3c" stroke="#26301f" stroke-width="3"/><text x="1455" y="540" text-anchor="middle" font-family="Caveat, cursive" font-size="32" font-weight="700" fill="#26301f">junk shelf</text>
-      <!-- On the shelf's bottom: a QR code to connect with me (connectUrl in show-config.js; drawn by show.js). -->
-      <g id="shelf-connect" visibility="hidden"><rect x="1383" y="556" width="144" height="144" rx="8" fill="#fff" stroke="#26301f" stroke-width="3"/><image id="shelf-qr" x="1391" y="564" width="128" height="128"/><text x="1455" y="724" text-anchor="middle" font-family="Caveat, cursive" font-size="28" font-weight="700" fill="#26301f">connect with me</text></g>
+      <!-- On the shelf's bottom: a QR code to the gardeners gallery (connectUrl in show-config.js; drawn by show.js). -->
+      <g id="shelf-connect" visibility="hidden"><rect x="1383" y="556" width="144" height="144" rx="8" fill="#fff" stroke="#26301f" stroke-width="3"/><image id="shelf-qr" x="1391" y="564" width="128" height="128"/><text x="1455" y="724" text-anchor="middle" font-family="Caveat, cursive" font-size="28" font-weight="700" fill="#26301f">every gardener</text></g>
       <rect x="20" y="740" width="1560" height="34" rx="6" fill="#e9e2d2" stroke="#26301f" stroke-width="4"/>
       <rect x="60" y="774" width="18" height="126" fill="#9aa0a3" stroke="#26301f" stroke-width="3"/><rect x="1520" y="774" width="18" height="126" fill="#9aa0a3" stroke="#26301f" stroke-width="3"/>
       <path d="M90 740 L130 660 L280 660 L260 740 Z" fill="#cfd3d6" stroke="#26301f" stroke-width="4"/>
@@ -265,15 +265,17 @@
     <!-- Name and email, typed on the show computer, for people who leave before the goodbye
          screen: their final picture is saved to this computer to send them (show.js). It moves
          onto the goodbye screen at the end. -->
-    <form id="keep-form" class="keep-form" autocomplete="off">
+    <form id="keep-form" class="keep-form" autocomplete="off" hidden>
       <label for="keep-name">Want your picture? Type your name and email</label>
       <input id="keep-name" type="text" placeholder="Your name" maxlength="60">
       <input id="keep-email" type="email" placeholder="you@example.com" maxlength="120">
       <button type="submit">Save</button>
       <p id="keep-state" class="fine" aria-live="polite"></p>
     </form>
-    <button id="done-button" class="done-button" type="button" data-dwell>I'm done <span class="fine">two thumbs up, or hover here</span></button>
   </aside>
+  <!-- How to leave, always in view while playing: the gesture, drawn moving. It lights up while
+       someone holds it. Clicking it also ends the visit (operator). -->
+  <button id="done-button" class="exit-hint" type="button" hidden><canvas id="exit-pic" width="200" height="140" aria-hidden="true"></canvas><span><strong>To leave</strong><span class="fine">hold one open hand up high</span></span></button>
 
   <section id="show-goodbye" class="overlay show-goodbye" hidden aria-labelledby="goodbye-title">
     <div class="panel goodbye-panel">
@@ -292,7 +294,7 @@
           <div id="goodbye-qr" class="goodbye-qr"></div>
           <div>
             <p id="goodbye-link-state" class="goodbye-link-state"></p>
-            <p class="fine">Your portrait, your seeds, and real photos of every plant you grew.</p>
+            <p class="fine">Save your picture, your garden title and the plants you harvested. You'll be in the gallery of every gardener.</p>
             <form id="goodbye-email" class="goodbye-email" hidden>
               <label for="email-input" class="fine">Or get the link by email</label>
               <div class="email-row">

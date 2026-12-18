@@ -1,16 +1,18 @@
 # Session handoff — Human Nature
 
-**Version 1.7.0 · 2026-12-18 · Winter Show Dec 18–19 (4 h each day)**
+**Version 1.8.0 · 2026-12-18 · Winter Show Dec 18–19 (4 h each day)**
 
 Run locally: `npm run dev` → http://localhost:3000/app/ (show mode is the default; `?classic` for the old game, `&debug` for the `D` overlay). Live: https://sixbythree.github.io/human-nature/app/
 
-**New in 1.7.0:** visits are saved to the show's own Firebase project (`human-nature-garden`, made via the Firebase CLI on Sammy's account) and shown live on the gardeners gallery (`app/gardeners.html`; six-hq.com/human-nature-gardeners once the portfolio is deployed). Goodbye QR → the visitor's own page (card download); corner/time-out QR → gallery. Keep form on the show computer (name + email → card JPEG; L → CSV). Practice round replaces the welcome guide (centered cards that fade). Thumbs up works at any height; ending needs both thumbs for 2 s. Distance filter replaces the hand lock; pointer follows shoulder height. Sun = arms stretched or open hands wide; rain always works. Time-out card has two auto-flipping pages; plant card option C with clocks; red arrows to off-screen pests.
+**New in 1.8.0:** gallery admin delete (`gardeners.html?admin`, password in `tools/.admin-login`); gallery banner, harvest per card, goodbye QR opens the gallery with the visitor's card first; take page shows only harvested plants. Leave = one open hand up high 2 s (corner "To leave" card); goodbye returns to start after 15 s idle. Helpers sow and put up bed signs (seed gestures off; bed patches gone; max 3 helpers). Sun = raised hands; wind blows bugs; practice fixes (real T, ends when guide closes, one fist, see-through while trying, no too-much warnings). Fist and far-thumb fixes; height-adaptive pointer (`H`).
+
+**1.7.0:** visits are saved to the show's own Firebase project (`human-nature-garden`, made via the Firebase CLI on Sammy's account) and shown live on the gardeners gallery (`app/gardeners.html`; six-hq.com/human-nature-gardeners once the portfolio is deployed). Goodbye QR → the visitor's own page (card download); corner/time-out QR → gallery. Keep form on the show computer (name + email → card JPEG; L → CSV). Practice round replaces the welcome guide (centered cards that fade). Thumbs up works at any height; ending needs both thumbs for 2 s. Distance filter replaces the hand lock; pointer follows shoulder height. Sun = arms stretched or open hands wide; rain always works. Time-out card has two auto-flipping pages; plant card option C with clocks; red arrows to off-screen pests.
 
 **On site before opening:** press `H` with an average-height person at chest height (sets pointer height); tune `[` `]` until only the visitor's hands count (`D` shows sizes).
 
 **Not yet tried on a real camera:** height adjustment, practice round fades, thumbs at low height, coasting drag.
 
-**Still to do:** deploy the portfolio (redirect is committed there separately, if pushed). EmailJS IDs (email box hidden until then). Gemini billing for painted portraits. Delete visits after the show if wanted.
+**Still to do:** delete test visits in the gallery; decide on multiple-hands handling (two closest only) and on serving the gallery at six-hq.com via a rewrite. deploy the portfolio (redirect is committed there separately, if pushed). EmailJS IDs (email box hidden until then). Gemini billing for painted portraits. Delete visits after the show if wanted.
 
 **Never commit:** `SVG/` (classmates' photos, names, emails), `saves/`, `ITP NB/` (unreviewed), any key file.
 

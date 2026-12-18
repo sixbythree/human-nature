@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.8.0 — 2026-12-18
+
+- **Gallery admin**: `gardeners.html?admin` signs in (password in the gitignored `tools/.admin-login`) and gives every card a Delete button; Firestore rules let only that account delete.
+- **Gallery**: the "Welcome to the ITP digi-garden" window view as a banner; each card lists what the gardener picked; the goodbye QR opens the gallery with the visitor's own card first ("This is you · tap to save your picture"). Each gardener's page shows only the plants they harvested.
+- **Leaving**: one open hand held up high for 2 s ends a visit (two thumbs up still works); a "To leave" card in the corner shows the gesture moving and lights up while it's held. The goodbye screen goes back to the start after 15 s with nobody in view.
+- **Helpers sow** in the show: the OK sign and peace sign are off (no seed chip, no sow step); helpers plant crops at free spots, keep the field to about 46 plants, and put up the family-bed signs. At most 3 helpers at a time (the visitor's own character counts), more only for picnics and the slide.
+- **Beds**: the tinted, dashed bed patches are gone; only the signs remain.
+- **Sun**: raising both hands brings the sun (arms stretched wide still works); the card shows hands rising.
+- **Wind**: the fan gust also blows bugs away.
+- **Practice round**: the T is drawn as an actual T; closing the guide ends the practice; "one fist" for looking around, with a nudge when two fists are up; the card goes see-through while the visitor is trying a gesture; no too-much-rain/sun warnings (and no heat or soak build-up) during practice.
+- **Thumbs up held too far back** shows "Reach your thumbs out toward the screen!".
+- **Fists**: read when either the 3D or flat reading is clearly folded; a fist with the thumb on top no longer reads as a thumbs-up.
+- **Height**: the pointer follows the visitor's shoulder height (`H` sets the reference).
+- The "Want your picture?" name and email form is switched off. Shift+R also clears bed signs and today's Top Harvester.
+- The opening's shelf QR goes to six-hq.com/human-nature-gardeners ("every gardener").
+
 ## 1.7.0 — 2026-12-18
 
 - **The gardeners gallery** (`app/gardeners.html`, also at six-hq.com/human-nature-gardeners once the portfolio deploys): every visitor's portrait (painted when ready) and garden title, newest first, updating live as people finish. Each card opens that visitor's page.

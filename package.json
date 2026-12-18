@@ -1,6 +1,6 @@
 {
   "name": "human-nature",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "description": "Tend a field of plants with your body. Static site; no build step.",
   "scripts": {

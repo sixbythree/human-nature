@@ -24,10 +24,12 @@ window.showConfig = Object.freeze({
   gardenersUrl: "https://sixbythree.github.io/human-nature/app/gardeners.html",
   // The code in the corner and on the time-out card. null hides it.
   contactUrl: "https://sixbythree.github.io/human-nature/app/gardeners.html",
-  // The "connect with me" code on the junk shelf of the opening screen. null hides it.
-  connectUrl: "https://www.six-hq.com/",
+  // The code on the junk shelf of the opening screen: every gardener so far. null hides it.
+  connectUrl: "https://www.six-hq.com/human-nature-gardeners",
   // Seconds without anyone in view before a visit ends by itself.
   leaveAfter: 15,
+  // Seconds the goodbye screen waits with nobody in view before going back to the start.
+  goodbyeIdle: 15,
   // The goodbye screen (QR code, email) stays until "Next person" is pressed.
   // Hands further from the camera than this don't count: the hand's size in the picture
   // (wrist to middle knuckle, in screen heights; about 0.12 at arm's length, 0.04 at 2 m).

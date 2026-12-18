@@ -51,13 +51,22 @@ Version 1.4.0 · updated 2026-12-18
 - [x] Sun = arms stretched or open hands wide; rain always in show mode; fist drag coasts through tracking gaps
 - [x] Time-out card: two auto-flipping pages; plant card option C with clock tiles; red pest arrows; opening face follow; shelf QR
 
+- [x] Gallery admin delete (`?admin`, email/password account, rules by uid); gallery banner, harvest per card, own card first from the goodbye QR; take page lists only harvested plants
+- [x] Leave gesture: one open hand up high (2 s) with a corner "To leave" card; goodbye returns to start after 15 s idle
+- [x] Helpers sow (seed gestures off in show), put up bed signs; bed patches removed; max 3 helpers incl. visitor
+- [x] Sun = raised hands; wind blows bugs away; T drawn properly; practice: guide close ends it, one-fist nudge, see-through while trying, no too-much warnings
+- [x] Far-thumbs hint, fist reading fix, height-adaptive pointer, keep form off, shelf QR → gallery
+- [x] six-hq.com/human-nature-gardeners redirect live (portfolio master)
+
 ## In progress / blocked on accounts
 - [ ] EmailJS IDs — blocks email option
 - [ ] Gemini billing — blocks painted portraits (free tier has 0 image quota)
 - [ ] Restart `npm run dev` so the disk-save server is running (the old `npx serve` doesn't save)
 - [ ] Live-camera test: fan gust, 1–4 finger pages (new counting), two thumbs up + hand lock with a crowd (`maxHands` 4 performance), visitor badge colours, pointing at the bottom of the screen
-- [ ] Deploy portfolio so six-hq.com/human-nature-gardeners redirect goes live
-- [ ] Calibrate height (`H`) and hand distance (`[` `]`) on site; real-camera test of practice round and thumbs up
+- [ ] Calibrate height (`H`) and hand distance (`[` `]`) on site; real-camera test of leave gesture, raised-hands sun, fists, practice fade
+- [ ] Delete Sammy's test visits from the gallery (`gardeners.html?admin`)
+- [ ] Decide: multiple hands (only the two closest garden, extras faded + note) — proposed, not built
+- [ ] Decide: serve the gallery at six-hq.com/human-nature-gardeners/ via a Vercel rewrite instead of a redirect
 - [ ] Delete visits from Firestore after the show if wanted (console or `firebase firestore:delete`)
 - [ ] Live-camera gesture test with real people — especially the new pose classifier; tune thresholds at the top of `app/gestures.js` from the `D` numbers
 

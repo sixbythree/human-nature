@@ -49,9 +49,13 @@ export const TUNING = {
   thumbsHold: 0.6,      // seconds both thumbs must be up
   thumbHoldOne: 1.0,    // to start, one thumb up held this long also counts (low hands: often only one is found)
   thumbsEndHold: 2.0,   // to end a visit: both thumbs up, held this long (a short or one-thumb read ended visits by accident)
+  exitHold: 2.0,        // or: one open hand (all five fingers) held up high this long ends a visit
+  exitHigh: 0.4,        // …with the palm in the top part of the screen (share of its height)
   thumbReach: 0.4,      // thumb tip to its base, over the palm size (in the picture)
   thumbUpright: 0.8,    // the thumb rises at least this much for each unit it leans sideways
   thumbCurled: 1.35,    // a finger counts as folded for a thumbs-up under this fold (3D or picture)
+  thumbClear: 0.3,      // thumbs up: the thumb tip at least this far (palm sizes, in the picture) from
+                        // the folded fingers' middle joints; in a fist it lies against them
     // Show mode: hands further from the camera than this are ignored. It's the hand's size in
   // the picture, wrist to middle knuckle, in screen heights (about 0.12 at arm's length from
   // the camera, 0.04 at 2 m). Tune it live with [ and ].
@@ -149,7 +153,7 @@ const FINGERS = ["index_finger", "middle_finger", "ring_finger", "pinky_finger"]
 // starts a shift ("shiftStart") until unlock(); thumbs up during a shift ends it
 // ("thumbsUp"). Only hands near the camera count (handMinSize), so people further back
 // can't start or play. (Locking onto one person's two hands lost a hand too often.)
-export function createGestures({ video, onEvent: deliver, onStatus, view, lockHands = false }) {
+export function createGestures({ video, onEvent: deliver, onStatus, view, lockHands = false, seedGestures = true }) {
   let lock = null;        // truthy while someone's shift is on
   let lockFree = false;   // operator override: every hand counts (testing without a lock)
   const gated = () => lockHands && !lock && !lockFree;
@@ -186,6 +190,7 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
   let tTime = 0;
   let tFired = false;
   let thumbsTime = 0, thumbsFired = false;
+  let exitTime = 0, exitFired = false;
   let lastHandsAt = 0, handGap = 0.05;
   // Seconds a hand reading stays usable: the usual window, or longer when handPose is slow.
   const keep = (base) => Math.max(base, handGap * 2.5);
@@ -401,7 +406,8 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
       const up = (w) => w.v < shoulderV - sw * 0.1;
       const spread = Math.abs(lw.u - rw.u) * aspect > sw * TUNING.raysSpread;
       const closed = tracked.some((tr) => now() - tr.t < 0.25 && ["fist", "pinch", "point", "ok"].includes(tr.pose));
-      dbg.rays = (arm(ls, le, lw) && arm(rs, re, rw) && wide) || (up(lw) && up(rw) && spread && !closed);
+      // …or simply both hands raised above the head (the gesture the card shows), apart or not.
+      dbg.rays = (arm(ls, le, lw) && arm(rs, re, rw) && wide) || (up(lw) && up(rw) && spread && !closed) || (handsUp && !closed);
       if (dbg.rays) { raysAt = [toScreen(lw), toScreen(rw)]; raysSeenAt = now(); }
     } else {
       // No wrists (stretched past the edge of the picture, or raised in an O over the head):
@@ -582,8 +588,11 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     // The tip above the index knuckle (the top one in a thumbs-up); it used to have to clear
     // every knuckle, which a tilted, low hand rarely does.
     const tipHigh = pts[4].v < pts[5].v;
-    const thumbUp = folded >= 3 && !up.some(Boolean) && (up2 || up3) && (tipHigh || up3);
-    return { pts, size, bend, fingers, straight, curled, touch, tipPalm, fold3, fold2, idxFold3, idxFold2, out, tucked, up, thumbUp, folded, thumbLen, palm, pinchAt, facing: facing(hand, pts), has3D: !!hand.keypoints3D, score: hand.confidence ?? 1 };
+    // Clear of the fingers: in a fist the thumb rests on the folded index and middle (from the
+    // side it even points up), which read as a thumbs-up and blocked the fist.
+    const thumbGap = Math.min(...[6, 7, 10, 11].map((i) => d2(4, i))) / palm2;
+    const thumbUp = folded >= 3 && !up.some(Boolean) && (up2 || up3) && (tipHigh || up3) && thumbGap > TUNING.thumbClear;
+    return { pts, size, bend, fingers, straight, curled, touch, tipPalm, fold3, fold2, idxFold3, idxFold2, out, tucked, up, thumbUp, folded, thumbLen, thumbGap, palm, pinchAt, facing: facing(hand, pts), has3D: !!hand.keypoints3D, score: hand.confidence ?? 1 };
   }
 
   // One raw pose from one frame. `touching` has hysteresis, so it's passed in.
@@ -597,7 +606,12 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     // picture. This is the only way a hand counts as a fist (finger bend angles alone are
     // fooled by edge-on and bunched-up hands).
     const lim = dragging ? TUNING.foldDragging : TUNING.foldFist;
-    const fistShape = info.fold3 < lim && info.fold2 < lim + 0.05 && info.idxFold3 < lim + 0.1 && info.idxFold2 < lim + 0.25;
+    const both = info.fold3 < lim && info.fold2 < lim + 0.05 && info.idxFold3 < lim + 0.1 && info.idxFold2 < lim + 0.25;
+    // The 3D guess is often wrong for a closed hand (it pushes folded fingers out toward the
+    // camera), and the picture is wrong for some angles. So one reading that is clearly folded
+    // is enough, as long as the other doesn't say the fingers are out.
+    const one = (a, b, ia, ib) => a < lim - 0.15 && ia < lim && b < TUNING.foldOpen && ib < TUNING.foldOpen + 0.1;
+    const fistShape = both || one(info.fold3, info.fold2, info.idxFold3, info.idxFold2) || one(info.fold2, info.fold3, info.idxFold2, info.idxFold3);
     const fingersOut = info.fold3 > TUNING.foldOpen || info.fold2 > TUNING.foldOpen + 0.05;
     const others = [middle, ring, pinky];
     const othersUp = others.filter((s) => s === "straight").length;
@@ -690,7 +704,11 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     // [ and ] (see script.js); the D overlay shows each hand's size.
     if (lockHands) {
       const biggest = seen.reduce((m, h) => Math.max(m, h.size), 0);
-      state.farHands = seen.filter((h) => h.size < TUNING.handMinSize || h.size < biggest * TUNING.handBehind).length;
+      const far = seen.filter((h) => h.size < TUNING.handMinSize || h.size < biggest * TUNING.handBehind);
+      state.farHands = far.length;
+      // Thumbs up too far back to count (hands held close to the body): the opening asks them
+      // to reach toward the screen.
+      state.farThumbs = far.filter((h) => h.thumbUp).length;
       const near = seen.filter((h) => h.size >= TUNING.handMinSize && h.size >= biggest * TUNING.handBehind);
       seen.length = 0;
       seen.push(...near);
@@ -918,6 +936,28 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     state.thumbsProgress = thumbsFired ? 0 : Math.min(1, thumbsTime / need);
     state.thumbsStarting = !lock;
 
+    // Ending a visit with one hand: an open hand, all five fingers out, held up high (the
+    // palm in the top of the screen, where there are no plants to hover) while the other hand
+    // stays down. Two hands up is the sun, so it has to be just one.
+    if (lock) {
+      const live = tracked.filter((tr) => t - tr.t < keep(0.3));
+      const high = (tr) => toScreen(tr.info.palm).y < TUNING.exitHigh;
+      const five = live.filter((tr) => high(tr) && tr.pose === "open" && tr.info.straight >= 4);
+      const otherUp = live.some((tr) => !five.includes(tr) && toScreen(tr.info.palm).y < 0.55);
+      if (five.length === 1 && !otherUp && !state.sun && active !== "drag") {
+        exitTime += dt;
+        if (exitTime > TUNING.exitHold && !exitFired) {
+          exitFired = true;
+          flash = { text: "hand up: goodbye", until: t + 0.9 };
+          deliver("thumbsUp", { by: "hand" });
+        }
+      } else {
+        exitTime = Math.max(0, exitTime - dt * 1.5);
+        if (exitTime === 0) exitFired = false;
+      }
+    } else { exitTime = 0; exitFired = false; }
+    state.exitProgress = exitFired ? 0 : Math.min(1, exitTime / TUNING.exitHold);
+
     // Sun: stretch your arms or open hands out wide, or hold an O over your head.
     // The O wins over everything: forming it stops rain or a drag.
     const bodySun = bodyFresh && checkO();
@@ -1002,8 +1042,9 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
       }
     }
     if (free(t)) {
-      const okHand = tracked.find((tr) => fresh(tr) && tr.ok);
-      const peace = tracked.find((tr) => fresh(tr) && tr.peace);
+      // seedGestures off (the show): the OK sign and the peace sign do nothing; helpers sow.
+      const okHand = seedGestures && tracked.find((tr) => fresh(tr) && tr.ok);
+      const peace = seedGestures && tracked.find((tr) => fresh(tr) && tr.peace);
       const pointer = tracked.find((tr) => fresh(tr) && tr.point);
       if (okHand) {
         active = "sow";
@@ -1110,7 +1151,7 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     state.dragEndedAt = dragEndedAt;
     // For the D overlay: what each hand reads as.
     state.debug.hands = tracked.filter((tr) => t - tr.t < 0.3).map((tr) => ({
-      pose: tr.pose, raw: tr.rawPose, bend: tr.info.bend, touch: tr.info.touch, tipPalm: tr.info.tipPalm, fold3: tr.info.fold3, fold2: tr.info.fold2, idxFold3: tr.info.idxFold3, idxFold2: tr.info.idxFold2, out: tr.info.out, size: tr.info.size, thumbUp: tr.info.thumbUp, folded: tr.info.folded, thumbLen: tr.info.thumbLen, has3D: tr.info.has3D,
+      pose: tr.pose, raw: tr.rawPose, bend: tr.info.bend, touch: tr.info.touch, tipPalm: tr.info.tipPalm, fold3: tr.info.fold3, fold2: tr.info.fold2, idxFold3: tr.info.idxFold3, idxFold2: tr.info.idxFold2, out: tr.info.out, size: tr.info.size, thumbUp: tr.info.thumbUp, folded: tr.info.folded, thumbLen: tr.info.thumbLen, thumbGap: tr.info.thumbGap, has3D: tr.info.has3D,
     }));
 
     if (state.sun) state.label = "O: the sun is out";

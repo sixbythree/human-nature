@@ -12,7 +12,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(["createdAt", "day", "portrait", "thumb", "fruit", "seeds", "sowed", "cut", "title", "titleWhy", "name", "acts"]);
       allow update: if request.auth != null
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["portraitPainted", "thumbPainted"]);
-      allow delete: if false;
+      // Only the gallery admin (gardeners.html?admin, login in tools/.admin-login) deletes.
+      allow delete: if request.auth != null && request.auth.uid == "G8n9eKrjXRZjhY0RZvbSB7klxji2";
     }
     // The collective garden, so it survives a restart.
     match /gardens/{id} {

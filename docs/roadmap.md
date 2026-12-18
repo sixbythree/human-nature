@@ -2,7 +2,9 @@
 
 ## Before / during the Winter Show (Dec 18–19, 2026)
 - On site: press `H` with an average-height person to set the pointer height; tune `[` `]` hand distance; real-camera check of the practice round
-- Push the portfolio so six-hq.com/human-nature-gardeners goes live
+- Delete test visits via `gardeners.html?admin`
+- Multiple hands: only the two closest garden; extras drawn faded with a "Lots of hands!" note; optional group gesture (3+ open hands waving → rainbow)
+- Serve the gallery on six-hq.com itself (Vercel rewrite to GitHub Pages, trailing-slash URL)
 - EmailJS: service + template (`{{to_email}}`, `{{link}}`, `{{harvest}}`); paste IDs into `show-config.js`
 - Gemini: enable billing on a project you control; run `node tools/gemini-portrait.mjs` for timings; set the key on the show laptop with `?show&gemini=KEY`
 - Test the reworked gestures on the real camera with the `D` overlay (per-hand pose, finger bends, touch, tip-palm); tune `TUNING` in `app/gestures.js`
