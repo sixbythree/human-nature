@@ -7,7 +7,7 @@ A field of plants tended with the body through a webcam (ml5 bodyPose + handPose
 - `app/take.html?v=<visitId>` — a visitor's take-home page; without `v`, a guide to every plant.
 
 ## Gestures
-Sun: O over the head, or hands on head · Rain: back of an open hand · Sow: shake an OK sign · Select/pick: pinch (OK sign held still) or hover ~1.1 s · Cut: karate chop · Look: fist drag · Choose seed: point and move.
+Sun: O over the head, or hands on head · Rain: back of an open hand · Sow: hold an OK sign (other three fingers up) · Select/pick: pinch (other three fingers folded) or hover ~1.1 s with an open hand · Cut: karate chop · Look: fist drag · Choose seed: point and move.
 
 ## Show flow
 opening (light mirror; body seen 2.5 s → 3-2-1 → filter snapshot + plain frame) → playing (Gemini paints in background; harvest tally; "I'm done" or 15 s absent) → goodbye (portrait/painting, haul, QR, email; 90 s) → opening.

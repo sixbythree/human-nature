@@ -4,11 +4,16 @@
 //   O       both arms up over your head, hands together, elbows out   -> sun (held)
 //   or      both hands on top of your head, elbows out to the sides   -> sun (held)
 //   rain    show the back of an open hand to the camera              -> rain (held)
-//   sow     shake an OK sign (thumb and index touching, other fingers out) -> seeds fall (held)
+//   sow     an OK sign: thumb and index touching, the other three fingers up -> seeds fall (held)
 //   chop    one flat hand swings down fast                            -> cut the selected plant
 //   fist    close a hand and move it                                  -> drag the view
-//   pinch   the same OK sign, held still for a moment                 -> select / pick a plant, close
+//   pinch   thumb and index touching, the other three folded down     -> select / pick a plant, close
 //   point   index finger up, the others curled, moved left and right  -> choose a seed (held)
+//
+// Each hand is read as one pose at a time (open, fist, pinch, ok, point or unclear) from the
+// bend of each finger in 3D (handPose's keypoints3D), which, unlike the flat picture, still
+// works when fingers point at the camera. A pose has to hold for a moment before it counts,
+// and a frame or two of "unclear" (a blurred, moving hand) doesn't end it.
 //
 // Camera positions are mirrored and normalized: u is 0 at the left, v is 0 at the top.
 // state.hands carries the same points mapped onto the screen, for the ghost hands.
@@ -27,23 +32,23 @@ export const TUNING = {
   handChopWindow: 0.35, // seconds that drop can take
   handChopMin: 0.15,    // …and at least this share of the camera's height (edge-on hands look small)
   swingCooldown: 1.1,
-  // Hands. A finger is curled when its tip is closer to the wrist than its middle joint
-  // (tip/pip distance ratio below curledBelow), and straight above straightAbove.
-  // Measured on real handPose output: open hands 1.22–1.37, a fist 0.66–0.80.
-  curledBelow: 0.95,
-  straightAbove: 1.1,
-  pinchOn: 0.5,        // thumb tip to index tip, in hand sizes (wrist to middle knuckle)
-  pinchOff: 0.72,
-  // The OK sign does two things: held still it's a pinch, shaken it sows seeds.
-  pinchHold: 0.2,       // seconds the OK sign is held still before it counts as a pinch
-  pinchStill: 0.9,      // …moving less than this, in hand sizes
-  shakeWindow: 0.7,     // seconds looked at for a shake
-  shakeStep: 0.15,      // hand sizes the hand must travel before turning back
-  shakeTurns: 2,        // turns back and forth needed in that time
-  sowRelease: 0.4,      // seconds after the shaking stops that sowing ends
+  // Hands. A finger's bend is the sum of the angles at its three joints, in degrees, in 3D:
+  // about 0–40 straight, 200+ in a tight fist. Press D to see each hand's numbers live.
+  straightBelow: 70,    // a finger bent less than this is straight
+  curledAbove: 140,     // …and more than this is curled
+  indexTucked: 150,     // an index bent past this is folded into a fist, not pinching
+  pinchGap: 25,         // in a pinch the index is bent at least this much less than the folded fingers
+  tipInPalm: 0.7,       // index tip this close to the palm centre (in palm sizes) is a fist too
+  touchOn: 0.38,        // thumb tip to index tip, in palm sizes (wrist to middle knuckle), 3D
+  touchOff: 0.55,
+  // How long a pose must hold before it counts, and how long "unclear" frames are ignored.
+  poseHold: { open: 0.1, fist: 0.1, pinch: 0.12, ok: 0.18, point: 0.2 },
+  unclearGrace: 0.35,
   sowEvery: 0.2,        // seconds between seeds while sowing
-  pointHold: 0.3,       // seconds pointing before the seed picker opens
+  pointHold: 0.1,       // extra seconds pointing before the seed picker opens
   pointRelease: 0.35,   // seconds without pointing before it closes (and the seed is chosen)
+  dragLost: 0.4,        // seconds the dragging fist can vanish (blur, lost tracking) before the drag ends
+  regrab: 0.3,          // a new fist this close (screen share) to where the old one was carries on the drag
   // Back of the hand: how flat-on the hand must be (0 is edge-on, 1 is fully flat) and
   // how long it has to be shown before the rain starts or stops.
   backFlatness: 0.25,
@@ -109,6 +114,7 @@ export function createGestures({ video, onEvent, onStatus, view }) {
   let active = null;
   let dragHand = null;
   let quietUntil = 0;
+  let dragEndedAt = -10;
   const free = (t) => active === null && t >= quietUntil && oTime === 0;
   function endActive(t, quiet) {
     active = null;
@@ -288,21 +294,71 @@ export function createGestures({ video, onEvent, onStatus, view }) {
     hand.keypoints.forEach((k, i) => { by[k.name] = pts[i]; });
     const wrist = by.wrist;
     const size = Math.max(0.005, dist(wrist, by.middle_finger_mcp));
-    const ratio = FINGERS.map((f) => dist(by[`${f}_tip`], wrist) / Math.max(1e-4, dist(by[`${f}_pip`], wrist)));
-    const curled = ratio.filter((r) => r < TUNING.curledBelow).length;
-    const straight = ratio.filter((r) => r > TUNING.straightAbove).length;
-    const pinchD = dist(by.thumb_tip, by.index_finger_tip) / size;
-    // In a flat hand the thumb rests against the side of the index finger, near its middle
-    // joints. In a pinch it meets the fingertip, so the tip has to be the closest part.
-    const thumbMeetsTip = pinchD < dist(by.thumb_tip, by.index_finger_dip) / size && pinchD < 0.8 * (dist(by.thumb_tip, by.index_finger_pip) / size);
     const palm = {
       u: (wrist.u + by.index_finger_mcp.u + by.middle_finger_mcp.u + by.pinky_finger_mcp.u) / 4,
       v: (wrist.v + by.index_finger_mcp.v + by.middle_finger_mcp.v + by.pinky_finger_mcp.v) / 4,
     };
     const pinchAt = { u: (by.thumb_tip.u + by.index_finger_tip.u) / 2, v: (by.thumb_tip.v + by.index_finger_tip.v) / 2 };
-    // Pointing: the index finger straight, the other three curled.
-    const pointing = ratio[0] > TUNING.straightAbove && ratio[1] < TUNING.curledBelow && ratio[2] < TUNING.curledBelow && ratio[3] < TUNING.curledBelow;
-    return { pts, size, ratio, curled, straight, pointing, pinchD, thumbMeetsTip, middleStraight: ratio[1] > TUNING.straightAbove, palm, pinchAt, facing: facing(hand, pts) };
+
+    // 3D points (metres, from handPose). Without them, fall back to the flat picture.
+    const k3 = hand.keypoints3D && hand.keypoints3D.length >= 21
+      ? hand.keypoints3D.map((k) => ({ x: k.x, y: k.y, z: k.z || 0 }))
+      : pts.map((p) => ({ x: p.u * aspect, y: p.v, z: 0 }));
+    const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+    const len = (a) => Math.hypot(a.x, a.y, a.z);
+    const d3 = (i, j) => len(sub(k3[i], k3[j]));
+    const angle = (a, b, c) => {
+      const p = sub(k3[b], k3[a]);
+      const q = sub(k3[c], k3[b]);
+      const cos = (p.x * q.x + p.y * q.y + p.z * q.z) / Math.max(1e-9, len(p) * len(q));
+      return (Math.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI;
+    };
+    const palm3 = Math.max(1e-6, d3(0, 9));
+    // Bend of index, middle, ring, pinky: wrist→knuckle→middle joint→end joint→tip.
+    const bend = [5, 9, 13, 17].map((m) => angle(0, m, m + 1) + angle(m, m + 1, m + 2) + angle(m + 1, m + 2, m + 3));
+    const fingers = bend.map((b) => (b < TUNING.straightBelow ? "straight" : b > TUNING.curledAbove ? "curled" : "bent"));
+    const straight = fingers.filter((f) => f === "straight").length;
+    const curled = fingers.filter((f) => f === "curled").length;
+    // Thumb tip to index tip, and how close the index tip is to the middle of the palm.
+    const touch = d3(4, 8) / palm3;
+    const c3 = [0, 5, 9, 13, 17].reduce((a, i) => ({ x: a.x + k3[i].x / 5, y: a.y + k3[i].y / 5, z: a.z + k3[i].z / 5 }), { x: 0, y: 0, z: 0 });
+    const tipPalm = len(sub(k3[8], c3)) / palm3;
+    return { pts, size, bend, fingers, straight, curled, touch, tipPalm, palm, pinchAt, facing: facing(hand, pts), has3D: !!hand.keypoints3D };
+  }
+
+  // One raw pose from one frame. `touching` has hysteresis, so it's passed in.
+  // Fist vs pinch: in a pinch the index reaches out to meet the thumb; in a fist it's folded
+  // into the palm (bent hard, tip near the palm), even when the thumb rests on it.
+  // Pinch vs OK: the same thumb-to-index touch, but the other three fingers folded (pinch)
+  // or held up (OK). Anything in between is "unclear" and does nothing.
+  function rawPose(info, touching) {
+    const [index, middle, ring, pinky] = info.fingers;
+    const others = [middle, ring, pinky];
+    const othersUp = others.filter((s) => s === "straight").length;
+    const othersDown = others.filter((s) => s !== "straight").length;
+    const othersCurled = others.filter((s) => s === "curled").length;
+    const indexTucked = info.bend[0] > TUNING.indexTucked || info.tipPalm < TUNING.tipInPalm;
+    if (touching && !indexTucked) {
+      if (othersUp >= 2 && middle === "straight") return "ok";
+      // A loose fist also has the thumb near the index tip; a pinch keeps the index straighter
+      // than the fingers folded under it.
+      const othersBend = (info.bend[1] + info.bend[2] + info.bend[3]) / 3;
+      if (othersDown === 3 && othersCurled >= 1 && othersBend - info.bend[0] >= TUNING.pinchGap) return "pinch";
+      return "unclear";
+    }
+    if (index !== "straight" && othersCurled >= 2 && middle === "curled" && (indexTucked || index === "curled")) return "fist";
+    if (index === "straight" && othersCurled >= 2 && !touching) return "point";
+    if (info.straight >= 3 && !touching) return "open";
+    return "unclear";
+  }
+
+  // Settle the hand's pose: a new pose must hold for poseHold, and unclear frames are ignored
+  // until they've lasted unclearGrace.
+  function settlePose(tr, raw, t) {
+    if (raw !== tr.rawPose) { tr.rawPose = raw; tr.rawSince = t; }
+    if (raw === tr.pose) return;
+    const need = raw === "unclear" ? TUNING.unclearGrace : TUNING.poseHold[raw];
+    if (t - tr.rawSince >= need) { tr.pose = raw; tr.poseSince = t; }
   }
 
   // Palm or back toward the camera. In the camera's own (unmirrored) image, a right hand with
@@ -334,19 +390,6 @@ export function createGestures({ video, onEvent, onStatus, view }) {
     return palm ? 1 : -1;
   }
 
-  // Count turns back and forth in a run of positions (one axis), ignoring wobbles smaller than step.
-  function turns(values, step) {
-    let dir = 0;
-    let ext = values[0];
-    let n = 0;
-    for (const x of values) {
-      if (dir >= 0 && x <= ext - step) { if (dir === 1) n++; dir = -1; ext = x; }
-      else if (dir <= 0 && x >= ext + step) { if (dir === -1) n++; dir = 1; ext = x; }
-      else if ((dir === 1 && x > ext) || (dir === -1 && x < ext)) ext = x;
-    }
-    return n;
-  }
-
   // Runs once per new handPose result.
   function gotHands(results) {
     const t = now();
@@ -362,11 +405,20 @@ export function createGestures({ video, onEvent, onStatus, view }) {
         const d = dist(tr.info.palm, info.palm);
         if (d < bestD) { bestD = d; best = tr; }
       }
-      const tr = best || { pinch: false, fist: false, back: false, backSince: null, notBackSince: null, smooth: null, alpha: 0, lastPalm: null };
+      // A fast-moving fist can jump too far to match; if the dragging hand went missing, a hand
+      // near where it was is the same hand, so the drag carries on instead of starting over.
+      if (!best && dragHand && !next.includes(dragHand) && dist(dragHand.info.palm, info.palm) < TUNING.regrab) best = dragHand;
+      const tr = best || { pose: "unclear", rawPose: "unclear", rawSince: t, poseSince: t, touching: false, pinch: false, fist: false, back: false, backSince: null, notBackSince: null, smooth: null, alpha: 0, lastPalm: null };
+
+      // Read the pose. Thumb-to-index touch has hysteresis so a pinch doesn't flicker.
+      if (!tr.touching && info.touch < TUNING.touchOn) tr.touching = true;
+      else if (tr.touching && info.touch > TUNING.touchOff) tr.touching = false;
+      const raw = rawPose(info, tr.touching);
+      const before = tr.pose;
+      settlePose(tr, raw, t);
 
       // Back of an open hand toward the camera, held for a moment, brings rain.
-      const pinchShape = info.pinchD < TUNING.pinchOn && info.thumbMeetsTip;
-      const showingBack = info.facing === -1 && info.straight >= 3 && !pinchShape;
+      const showingBack = info.facing === -1 && raw === "open";
       if (showingBack) {
         tr.notBackSince = null;
         tr.backSince ??= t;
@@ -377,47 +429,22 @@ export function createGestures({ video, onEvent, onStatus, view }) {
         if (tr.back && t - tr.notBackSince > TUNING.backRelease) tr.back = false;
       }
 
-      // The OK sign: thumb meets the index tip while the middle finger stays out.
-      if (!tr.pinch && !tr.fist && info.pinchD < TUNING.pinchOn && info.thumbMeetsTip && info.middleStraight) {
-        tr.pinch = true;
-        tr.okSince = t;
-        tr.okStart = info.palm;
-        tr.okHist = [];
-        tr.shook = false;
-      } else if (tr.pinch && info.pinchD > TUNING.pinchOff) {
-        tr.pinch = false;
-        tr.pinchFired = false;
-        tr.shook = false;
-        tr.lastShakeAt = null;
+      // Pinch: fires once as the pose settles into a pinch.
+      tr.pinch = tr.pose === "pinch";
+      if (!tr.pinch) tr.pinchFired = false;
+      if (tr.pinch && before !== "pinch" && !tr.pinchFired && free(t)) {
+        tr.pinchFired = true;
+        quietUntil = t + TUNING.afterQuick;
+        const sp = screenHand(info);
+        emit("pinch", { x: clamp01((sp[4].x + sp[8].x) / 2), y: clamp01((sp[4].y + sp[8].y) / 2) });
       }
-      if (tr.pinch) {
-        // Shaken: sow. Look for the hand turning back and forth.
-        tr.okHist.push({ t, u: info.palm.u * aspect, v: info.palm.v });
-        tr.okHist = tr.okHist.filter((h) => t - h.t <= TUNING.shakeWindow);
-        const step = TUNING.shakeStep * info.size;
-        const n = Math.max(turns(tr.okHist.map((h) => h.u), step), turns(tr.okHist.map((h) => h.v), step));
-        if (n >= TUNING.shakeTurns) {
-          tr.shook = true;
-          tr.lastShakeAt = t;
-        }
-        // Held still: a pinch. Once it has shaken, the same OK sign won't also pinch.
-        const moved = dist(tr.okStart, info.palm) / info.size;
-        if (moved > TUNING.pinchStill) { tr.okSince = t; tr.okStart = info.palm; }
-        if (!tr.shook && !tr.pinchFired && t - tr.okSince >= TUNING.pinchHold && free(t)) {
-          tr.pinchFired = true;
-          quietUntil = t + TUNING.afterQuick;
-          const sp = screenHand(info);
-          emit("pinch", { x: clamp01((sp[4].x + sp[8].x) / 2), y: clamp01((sp[4].y + sp[8].y) / 2) });
-        }
-      }
-
-      // Fist: at least three fingers curled, including the index (so pointing isn't a fist).
+      // OK sign: sows while it's held.
+      tr.ok = tr.pose === "ok";
+      // Fist.
       const wasFist = tr.fist;
-      if (!tr.fist && info.curled >= 3 && info.ratio[0] < TUNING.straightAbove) tr.fist = true;
-      else if (tr.fist && (info.straight >= 3 || info.pointing)) tr.fist = false;
-
+      tr.fist = tr.pose === "fist";
       // Pointing, held for a moment, opens the seed picker.
-      if (info.pointing) {
+      if (tr.pose === "point") {
         tr.notPointSince = null;
         tr.pointSince ??= t;
         if (!tr.point && t - tr.pointSince > TUNING.pointHold) tr.point = true;
@@ -515,27 +542,38 @@ export function createGestures({ video, onEvent, onStatus, view }) {
     });
     state.handsSeen = tracked.filter((tr) => t - tr.t < 0.2).length;
 
-    // Rain and fist drag: start only when free, and end when the hand lets go.
+    // Rain, sowing and fist drag: start only when free, and end when the hand lets go.
     const fresh = (tr) => t - tr.t < 0.25;
     if (active === "rain" && !tracked.some((tr) => fresh(tr) && tr.back)) endActive(t, TUNING.afterHeld);
-    if (active === "drag" && !(dragHand && fresh(dragHand) && dragHand.fist && tracked.includes(dragHand))) endActive(t, TUNING.afterHeld);
-    const shaking = (tr) => fresh(tr) && tr.pinch && tr.lastShakeAt !== null && tr.lastShakeAt !== undefined && t - tr.lastShakeAt < TUNING.sowRelease;
-    if (active === "sow" && !(sowHand && tracked.includes(sowHand) && shaking(sowHand))) endActive(t, TUNING.afterHeld);
+    // The drag survives the fist vanishing for a moment (a fast hand blurs); it ends when the
+    // hand opens, or after dragLost without any sight of it.
+    if (active === "drag") {
+      const gone = !dragHand || t - dragHand.t > TUNING.dragLost;
+      const opened = dragHand && fresh(dragHand) && !dragHand.fist;
+      if (gone || opened) { endActive(t, TUNING.afterHeld); dragEndedAt = t; }
+    }
+    if (active === "sow" && !(sowHand && tracked.includes(sowHand) && fresh(sowHand) && sowHand.ok)) endActive(t, TUNING.afterHeld);
     if (active === "seeds" && !(seedHand && tracked.includes(seedHand) && seedHand.point)) {
       endActive(t, TUNING.afterHeld);
       onEvent("seedsDone", {});
     }
-    if (free(t)) {
+    // A new fist right after a drag carries on dragging (re-grabbing to pull further), so
+    // the quiet time after a drag doesn't apply to another drag.
+    const dragFree = active === null && oTime === 0 && (t >= quietUntil || t - dragEndedAt < TUNING.afterHeld + 0.05);
+    if (dragFree) {
       const fistHand = tracked.find((tr) => fresh(tr) && tr.fist);
-      const shaker = tracked.find(shaking);
-      const pointer = tracked.find((tr) => fresh(tr) && tr.point);
       if (fistHand) {
         active = "drag";
         dragHand = fistHand;
         dragHand.lastPalm = null;
-      } else if (shaker) {
+      }
+    }
+    if (free(t)) {
+      const okHand = tracked.find((tr) => fresh(tr) && tr.ok);
+      const pointer = tracked.find((tr) => fresh(tr) && tr.point);
+      if (okHand) {
         active = "sow";
-        sowHand = shaker;
+        sowHand = okHand;
         lastSow = 0;
       } else if (pointer) {
         active = "seeds";
@@ -575,26 +613,35 @@ export function createGestures({ video, onEvent, onStatus, view }) {
     state.backShown = active === "rain";
     state.rain += ((active === "rain" ? 1 : 0) - state.rain) * Math.min(1, dt * 2.5);
 
-    // The cursor sits between the thumb and index finger of the first hand.
-    const first = tracked.find((tr) => t - tr.t < 0.3);
+    // The cursor: the dragging hand while dragging, otherwise the first hand. It sits halfway
+    // between the palm and the thumb-and-index point, so it doesn't jump when the hand
+    // closes or opens (a jump used to land it on a plant the moment a drag ended).
+    const first = (active === "drag" && dragHand && t - dragHand.t < 0.3 && dragHand) || tracked.find((tr) => t - tr.t < 0.3);
     if (first) {
       const sp = screenHand(first.info);
-      const p = first.fist
-        ? { x: (sp[0].x + sp[5].x + sp[9].x + sp[17].x) / 4, y: (sp[0].y + sp[5].y + sp[9].y + sp[17].y) / 4 }
-        : { x: (sp[4].x + sp[8].x) / 2, y: (sp[4].y + sp[8].y) / 2 };
+      const palmX = (sp[0].x + sp[5].x + sp[9].x + sp[17].x) / 4;
+      const palmY = (sp[0].y + sp[5].y + sp[9].y + sp[17].y) / 4;
+      const p = { x: (palmX + (sp[4].x + sp[8].x) / 2) / 2, y: (palmY + (sp[4].y + sp[8].y) / 2) / 2 };
       const kc = Math.min(1, dt * 14);
       state.cursor.x += (clamp01(p.x) - state.cursor.x) * kc;
       state.cursor.y += (clamp01(p.y) - state.cursor.y) * kc;
       state.cursor.visible = true;
       state.cursor.pinch = !!first.pinchFired;
-      state.cursor.fist = active === "drag" && first === dragHand;
+      state.cursor.fist = first.fist || (active === "drag" && first === dragHand);
+      state.cursor.pose = first.pose;
     } else {
       state.cursor.visible = false;
+      state.cursor.pose = null;
     }
+    state.dragEndedAt = dragEndedAt;
+    // For the D overlay: what each hand reads as.
+    state.debug.hands = tracked.filter((tr) => t - tr.t < 0.3).map((tr) => ({
+      pose: tr.pose, raw: tr.rawPose, bend: tr.info.bend, touch: tr.info.touch, tipPalm: tr.info.tipPalm, has3D: tr.info.has3D,
+    }));
 
     if (state.sun) state.label = "O: the sun is out";
     else if (active === "rain") state.label = "Back of the hand: rain";
-    else if (active === "sow") state.label = "Shaking: sowing seeds";
+    else if (active === "sow") state.label = "OK sign: sowing seeds";
     else if (active === "seeds") state.label = "Pointing: choose a seed";
     else if (active === "drag") state.label = "Fist: dragging";
     else if (t < flash.until) state.label = flash.text[0].toUpperCase() + flash.text.slice(1);

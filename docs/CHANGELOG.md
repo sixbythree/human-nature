@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0 — 2026-12-17
+
+- **Gesture rework** (`app/gestures.js`): each hand is read as one pose — open, fist, pinch, OK, point or unclear — from the bend of each finger in 3D (handPose `keypoints3D`) instead of flat 2D ratios. A pose must hold briefly to count, and short "unclear" spells (a blurred hand) don't end it.
+- **Pinch and OK are separate**: pinch (thumb + index touching, other fingers folded) selects, picks and closes; OK sign (other fingers up) held over the field sows seeds — no more shaking. A loose fist is no longer read as a pinch (the index must stay straighter than the folded fingers).
+- **Smoother fist drag**: survives up to 0.4 s of lost tracking, re-matches a fast-moving fist, and lets you re-grab straight away. Hover-to-select waits until the drag ends, the view stops gliding, and the hand is open; the cursor no longer jumps when the hand opens or closes.
+- `D` overlay shows each hand's pose, finger bends, thumb-to-index gap and tip-to-palm distance for tuning.
+- Instructions updated. `npm run dev` added. `tools/gemini-art.mjs` for Gemini character and plant-growth art (not yet run).
+
 ## 1.2.0 — 2026-12-17
 
 - **2D plant character (`?mirror=character`, opt-in)** (`app/character.js`): the visitor appears as a flat, ink-outlined plant person in the garden's style, driven by their pose — green plant skin, stem neck and arms, leaf hands, leafy hair and a sprout that blooms; shirt colour sampled from the camera; one look per visitor. Shown in the opening mirror (its snapshot becomes the portrait), in the in-game "Show me" corner box instead of the webcam, and big in the sky.

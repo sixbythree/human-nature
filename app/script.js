@@ -357,8 +357,15 @@ function pinch(sx, sy) {
 const DWELL_TIME = 1.1;
 const dwellOn = !new URLSearchParams(location.search).has("hover") || new URLSearchParams(location.search).get("hover") !== "off";
 const dwell = { plant: null, t: 0, done: false };
+// Hover only counts from an open, resting hand: not while dragging or for a moment after
+// (the view is still gliding and plants slide under the cursor), and not mid-pinch or OK sign.
+const DWELL_AFTER_DRAG = 1.0;
 function updateDwell(dt, c, hover) {
-  const usable = dwellOn && show.playing() && gestures && c.visible && c.hand && !c.fist && !gestures.state.active && !seedPicker.open;
+  const st = gestures && gestures.state;
+  const sinceDrag = st ? performance.now() / 1000 - (st.dragEndedAt ?? -10) : 99;
+  const viewMoving = field.camTarget !== null || Math.abs(field.camV || 0) > 0.05;
+  const handReady = c.pose !== "fist" && c.pose !== "pinch" && c.pose !== "ok";
+  const usable = dwellOn && show.playing() && st && c.visible && c.hand && !c.fist && handReady && !st.active && sinceDrag > DWELL_AFTER_DRAG && !viewMoving && !seedPicker.open;
   const target = usable ? hover : null;
   if (target !== dwell.plant) { dwell.plant = target; dwell.t = 0; dwell.done = false; return; }
   if (!target || dwell.done) return;
@@ -401,6 +408,9 @@ function drawDebug() {
     `sun: O ${d.o.o ? "YES" : "no"} · hands on head ${d.o.head ? "YES" : "no"} · held ${(d.oTime || 0).toFixed(2)}s${d.o.seen.length ? ` · can't see ${d.o.seen.join(", ")}` : ""}`,
     `last gesture: ${d.lastEvent ? `${d.lastEvent.type}, ${ago}s ago` : "none yet"}`,
     `hover to select: ${dwellOn ? "on" : "off"}`,
+    // Each hand: settled pose (raw this frame), finger bends index/middle/ring/pinky in degrees
+    // (straight < 70, curled > 140), thumb-to-index gap and index-tip-to-palm, in palm sizes.
+    ...(d.hands || []).map((h, i) => `hand ${i + 1}: ${h.pose.toUpperCase()} (raw ${h.raw}) · bend ${h.bend.map((b) => Math.round(b)).join("/")} · touch ${h.touch.toFixed(2)} · tip-palm ${h.tipPalm.toFixed(2)}${h.has3D ? "" : " · 2D only"}`),
   ];
   ctx.save();
   ctx.font = "600 15px ui-monospace, Menlo, monospace";
@@ -847,7 +857,7 @@ function drawGhostHand(hand, dt, oProgress) {
   }
 
   // The gesture's name under the wrist.
-  const name = hand.fist ? "fist" : hand.sow ? "sowing" : hand.pinch ? "pinch" : hand.back ? "rain" : "";
+  const name = hand.fist ? "fist" : hand.sow ? "sowing" : hand.pinch ? "pinch" : hand.back ? "rain" : hand.point ? "pointing" : "";
   if (name) {
     ctx.globalAlpha = hand.alpha;
     ctx.font = `700 ${Math.round(Math.max(18, size * 0.32))}px Caveat, cursive`;
