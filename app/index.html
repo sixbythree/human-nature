@@ -107,6 +107,8 @@
   </section>
 
   <p id="toast" class="toast" aria-live="polite"></p>
+  <!-- Shows only while the browser blocks sound (no click yet) or it's muted with V. -->
+  <button id="sound-badge" class="sound-badge" type="button" hidden>Click for sound</button>
 
   <div id="nudge" class="nudge" aria-live="polite">
     <span id="nudge-icon" class="nudge-icon" aria-hidden="true"></span>
@@ -114,7 +116,7 @@
     <span id="nudge-sub" class="nudge-sub"></span>
   </div>
 
-  <!-- The gestures card: make a time-out T with your hands (or press G). It pauses the garden. -->
+  <!-- The gestures card: make a time-out T with your hands, or in the show a peace sign (or press G). It pauses the garden. -->
   <section id="controls" class="controls" hidden aria-labelledby="controls-title">
     <h2 id="controls-title">How to grow the garden</h2>
     <nav class="controls-tabs" aria-label="Pages">

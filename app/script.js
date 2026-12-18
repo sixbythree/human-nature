@@ -23,9 +23,31 @@ const practice = createPractice({
   $: (id) => document.getElementById(id),
   sound,
   skip: HELPERS_SOW ? ["sow"] : [],
-  onDone: () => { if (show.playing()) toast("You're ready! Make a T any time to see the gestures again. When you're done, hold one open hand up high.", "good"); },
+  // No seed gestures in the show, so the peace sign is free: it opens the guide there.
+  peaceGuide: HELPERS_SOW,
+  onDone: () => { if (show.playing()) toast(`You're ready! ${HELPERS_SOW ? "Hold up a peace sign" : "Make a T"} any time to see the gestures again. When you're done, hold one open hand up high.`, "good"); },
 });
-for (const ev of ["pointerdown", "keydown", "touchstart"]) window.addEventListener(ev, () => sound.start(), { passive: true });
+// There should always be sound. Browsers only allow it after a click or key press (unless
+// Chrome runs with --autoplay-policy=no-user-gesture-required, as the show computer should),
+// so it's tried now, on every input, and every second in the frame loop. While the browser
+// still blocks it, a "Click for sound" badge shows.
+for (const ev of ["pointerdown", "mousedown", "click", "keydown", "touchstart"]) window.addEventListener(ev, () => sound.start(), { passive: true });
+sound.start();
+let soundCheckAt = 0;
+function keepSoundOn(nowMs) {
+  if (nowMs - soundCheckAt < 1000) return;
+  soundCheckAt = nowMs;
+  if (sound.state() !== "running") sound.start();
+  const blocked = sound.state() !== "running" || sound.muted();
+  const badge = document.getElementById("sound-badge");
+  if (badge && badge.hidden === blocked) badge.hidden = !blocked;
+  if (badge) badge.textContent = sound.muted() ? "Sound off · click to turn on" : "Click for sound";
+}
+document.getElementById("sound-badge")?.addEventListener("click", () => {
+  sound.start();
+  if (sound.muted()) sound.setMuted(false);
+  soundCheckAt = 0;
+});
 const SHOW = show.SHOW;
 
 const canvas = document.getElementById("field");
@@ -2103,6 +2125,7 @@ let statsTimer = 0;
 let saveTimer = 0;
 
 function frame(nowMs) {
+  keepSoundOn(nowMs);
   drawMirror();
   if (paused || modal) {
     // Frozen: the last picture stays on screen and nothing grows or dries. While the gestures

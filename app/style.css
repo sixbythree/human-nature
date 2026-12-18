@@ -1863,3 +1863,21 @@ body[data-helpers-sow="true"] .sow-only { display: none !important; }
 .exit-hint .fine { display: block; margin-top: 0.1rem; font-size: 0.85rem; font-weight: 500; opacity: 0.8; }
 .exit-hint[data-on="true"] { transform: scale(1.08); background: #fbe9c6; box-shadow: 0 0 0 5px #f2c84b, 0 14px 32px rgb(20 40 20 / 30%); }
 @media (prefers-reduced-motion: reduce) { .exit-hint { transition: none; } }
+
+/* ---------- Sound blocked badge ---------- */
+.sound-badge {
+  position: fixed;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  z-index: 60;
+  padding: 8px 16px 8px 36px;
+  border: 2px solid #26301f;
+  border-radius: 999px;
+  background: #fbf8ee url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 9h4l5-4v14l-5-4H4z' fill='%2326301f'/%3E%3Cpath d='M16 9q2 3 0 6M18.5 7q4 5 0 10' fill='none' stroke='%2326301f' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") 12px 50% / 18px no-repeat;
+  color: #26301f;
+  font: 600 15px/1 "Inter", system-ui, sans-serif;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+}
+.sound-badge[hidden] { display: none; }

@@ -5,7 +5,9 @@
 //  - gesture sounds: a short sound for each thing you do
 //
 // Browsers only allow sound after someone clicks or presses a key, so start() is called on
-// the first input. M mutes and unmutes; ?mute starts muted; ?music=off keeps the music off.
+// the first input (and tried again until it runs). There should always be sound: it always
+// starts on. V mutes until the page reloads (nothing is remembered); ?mute starts muted (for
+// testing); ?music=off keeps the music off.
 
 const params = new URLSearchParams(location.search);
 const MUTE_KEY = "human-nature-muted";
@@ -27,7 +29,9 @@ export function createSound() {
   let ac = null;
   let master, musicBus, ambBus, birdBus, sfxBus, rainGain, rumbleGain, breezeGain, cricketGain, echo;
   let noise = null;
-  let muted = params.has("mute") || localStorage.getItem(MUTE_KEY) === "true";
+  let muted = params.has("mute");
+  // A mute used to be saved and carried over to the next visit, leaving the show silent.
+  try { localStorage.removeItem(MUTE_KEY); } catch { /* blocked */ }
   const musicOn = params.get("music") !== "off";
   let weather = { rain: 0, sun: 0 };
   let birdIn = 2;
@@ -312,7 +316,6 @@ export function createSound() {
 
   function setMuted(on) {
     muted = on;
-    try { localStorage.setItem(MUTE_KEY, String(on)); } catch { /* blocked */ }
     if (ac) master.gain.setTargetAtTime(on ? 0 : LEVELS.master, ac.currentTime, 0.1);
   }
 

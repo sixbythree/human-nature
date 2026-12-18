@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.0 — 2026-12-18
+
+- **Peace sign opens the guide** in the show: hold up a peace sign for about 0.6 s to open (or close) the gestures card, instead of the hard-to-get time-out T. The T still works; outside the show the peace sign still chooses seeds and the T stays. The practice step and the "You're ready!" toast say "peace sign"; its drawing is a hand raising a peace sign with a pause badge.
+- **Praying hands drawn like 🙏**: palms pressed together, fingertips meeting in a point, thumbs side by side in front, coming together from apart (card, practice and in-game picture).
+- **Helpers no longer walk backwards**: Chris, Fatma, Queenie, Haoren, Luna and Nikki's head art faces left, and walking didn't account for it. The whole figure now mirrors from the fitted portrait for every drawn head; portraits and the head editor look the same as before.
+- **Sound is always on**: mute is no longer remembered between visits (the old saved mute is cleared); V mutes only until a reload. Sound is tried at load, on any input and every second; a "Click for sound" badge shows while the browser still blocks it (or "Sound off · click to turn on" after V). For no click at all, run Chrome with `--autoplay-policy=no-user-gesture-required`.
+
 ## 1.8.0 — 2026-12-18
 
 - **Gallery admin**: `gardeners.html?admin` signs in (password in the gitignored `tools/.admin-login`) and gives every card a Delete button; Firestore rules let only that account delete.

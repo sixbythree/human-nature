@@ -278,7 +278,7 @@ export const CARD_ANIMS = {
         drop(ctx, x, y, 5, ease((p - 0.35) / 0.15) * (p > 0.92 ? 1 - (p - 0.92) / 0.08 : 1));
       }
     }
-    drawPray(ctx, W / 2, 128, 30, k);
+    drawPray(ctx, W / 2, 120, 30, k);
   },
 
   sow(ctx, t) {
@@ -489,14 +489,89 @@ export function drawThumbsUp(ctx, x, y, size) {
   drawHand(ctx, { x: x + size * 1.15, y, size, angle: -1.1, side: "left", pose: THUMB_UP });
 }
 
-// Two hands pressed together in prayer, wrists at (x, y). k from 0 (apart) to 1 (together).
+// Praying hands seen from the front, like 🙏: palms pressed together, so each hand shows its
+// thumb edge, fingers meeting in a point at the top, thumbs side by side in front.
+// Wrists at (x, y). k from 0 (apart, palms facing each other) to 1 (pressed together).
 export function drawPray(ctx, x, y, size, k = 1, fill) {
-  const gap = lerp(1.5, 0.43, k) * size;
-  const tilt = lerp(0, 0.17, k);
-  const pose = { curl: [0.3, 0, 0, 0, 0], spread: 0 };
-  drawHand(ctx, { x: x - gap, y, size, angle: tilt, side: "right", pose, fill });
-  drawHand(ctx, { x: x + gap, y, size, angle: -tilt, side: "left", pose, fill });
+  const gap = lerp(0.75, 0, k) * size;
+  const tilt = lerp(0.3, 0, k);
+  for (const s of [-1, 1]) {
+    ctx.save();
+    ctx.translate(x + s * gap, y);
+    ctx.rotate(s * tilt);
+    ctx.scale(s * size, size);
+    prayHand(ctx, size, fill);
+    ctx.restore();
+  }
 }
+
+// One praying hand edge-on (the right one; the left is mirrored), in palm units: wrist at
+// (0, 0), the palm on the x = 0 line, fingertips up at (0, -2.05).
+function prayHand(ctx, size, fill) {
+  ctx.lineWidth = 2.4 / size;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.strokeStyle = INK;
+  ctx.fillStyle = fill || SKIN;
+  // The hand: fingertips, down the backs of the fingers, the knuckles, the back of the hand,
+  // the wrist, then back up the palm.
+  ctx.beginPath();
+  ctx.moveTo(0, -2.0);
+  ctx.bezierCurveTo(0.2, -1.95, 0.38, -1.7, 0.44, -1.35);
+  ctx.bezierCurveTo(0.5, -1.05, 0.56, -0.75, 0.54, -0.42);
+  ctx.bezierCurveTo(0.52, -0.12, 0.44, 0.1, 0.4, 0.3);
+  ctx.lineTo(0.42, 0.62);
+  ctx.lineTo(0.04, 0.62);
+  ctx.bezierCurveTo(0.04, 0.3, 0.03, 0.05, 0, -0.2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // The fingers: the index finger's edge and the tips of the ones behind it, so it reads as
+  // fingers, not a mitten.
+  ctx.lineWidth = 1.8 / size;
+  ctx.beginPath();
+  ctx.moveTo(0.05, -1.9);
+  ctx.bezierCurveTo(0.17, -1.62, 0.23, -1.32, 0.25, -1.0);
+  ctx.moveTo(0.27, -1.6);
+  ctx.quadraticCurveTo(0.34, -1.56, 0.4, -1.5);
+  ctx.moveTo(0.36, -1.28);
+  ctx.quadraticCurveTo(0.42, -1.24, 0.48, -1.18);
+  ctx.stroke();
+  // The thumb, lying along the front with its tip against the other thumb.
+  ctx.lineWidth = 2.4 / size;
+  ctx.save();
+  ctx.translate(0.3, -0.12);
+  ctx.rotate(-0.26);
+  capsule(ctx, 0.92, 0.25);
+  ctx.restore();
+}
+
+// The time-out: one hand holds up a peace sign, and a pause sign (two bars, like the two
+// fingers) appears over it.
+function drawPeaceTimeout(ctx, t) {
+  const p = loop(t, 2.6);
+  const up = ease(p / 0.3);
+  const y = lerp(170, 112, up);
+  drawHand(ctx, { x: W / 2 + 6, y, size: 30, angle: -0.08, side: "right", pose: POSES.peace });
+  const on = ease((p - 0.4) / 0.12) * (p > 0.9 ? 1 - (p - 0.9) / 0.1 : 1);
+  if (on > 0) {
+    ctx.save();
+    ctx.globalAlpha = on;
+    const cx = W / 2 + 62, cy = 30, r = 17 * (0.8 + 0.2 * on);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = "#fbf8ee";
+    ctx.fill();
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.fillStyle = INK;
+    ctx.fillRect(cx - r * 0.38, cy - r * 0.45, r * 0.24, r * 0.9);
+    ctx.fillRect(cx + r * 0.14, cy - r * 0.45, r * 0.24, r * 0.9);
+    ctx.restore();
+  }
+}
+CARD_ANIMS.peace = drawPeaceTimeout;
 
 // ---------- Gemini pictures (app/gestures/<name>.png), when they've been made ----------
 // node tools/gemini-art.mjs hands writes them. Where one exists it replaces the drawn

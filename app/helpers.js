@@ -51,14 +51,16 @@ for (const k of Object.keys(BACK_META)) BACKS[k] = loadPic(`characters/${k}-back
 const FACE_W = 72;   // the face shape's width in the art, drawn 1.5 head radii wide
 // How each head sits on its body, set by hand in head-fit.html and saved to
 // characters/head-fit.json: { sammy: { x, y, size, flip }, ... }. x and y move the head in head
-// radii, size scales it, flip mirrors the art across its own middle. A flipped head looks left
-// in the standing portraits (helpers page, goodbye card); in the garden the whole figure, head
-// fit included, is that portrait walking left, and its mirror image walking right.
+// radii, size scales it, flip mirrors the art across its own middle (in the portrait).
 // Missing: the art as drawn.
 let HEAD_FIT = {};
 fetch("characters/head-fit.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : {})).then((f) => { HEAD_FIT = f || {}; }).catch(() => {});
 export function setHeadFit(fit) { HEAD_FIT = fit || {}; }
-const headFlipped = (look) => !!(look.name && HEAD_FIT[look.name.toLowerCase()] && HEAD_FIT[look.name.toLowerCase()].flip);
+// Every head was fitted (head-fit.html) as a standing portrait looking left: the art that faces
+// right was flipped, the art that already faces left wasn't. So in the garden the fitted figure
+// is that portrait walking left, and its mirror image walking right, for every drawn head.
+// (Mirroring only the flipped ones left the six left-facing heads walking backwards.)
+const hasArt = (look) => !!(look.name && HEAD_META[look.name.toLowerCase()]);
 
 const SHIRTS = ["#f2c84b", "#5b8fd9", "#e05a4f", "#6bb36b", "#a46ad6", "#f08a3c", "#3ab0a8", "#f4f1ea", "#e47fae", "#8fc1e3"];
 const PANTS = ["#34507f", "#b89a6a", "#3a3a3a", "#5b6b3a", "#7a4f3a", "#4a6fa5"];
@@ -450,12 +452,15 @@ export function createHelpers(api) {
       const [w, h, cx, cy] = useBack ? BACK_META[key] : HEAD_META[key];
       const fit = (!useBack && HEAD_FIT[key]) || {};
       const k = ((1.5 * r) / FACE_W) * (fit.size || 1);
-      // The face always looks the way they're going (d). A flipped head is the art mirrored
-      // across its own middle, so its place on the body mirrors too: e is the side it sits on.
-      const e = fit.flip ? -d : d;
+      // The face always looks the way they're going (d). The fit was made looking left (d = -1),
+      // so the head's place on the body mirrors with d: e is the side it sits on. Art that faces
+      // right (the flipped ones) is drawn as is walking right; art that faces left is mirrored.
+      // Back views have no fit and are drawn as before.
+      const e = useBack ? d : -d;
+      const face = useBack || fit.flip ? d : -d;
       ctx.save();
       ctx.translate(e * ((fit.x || 0) * r + (w / 2 - cx) * k), (fit.y || 0) * r);
-      ctx.scale(d * k, k);
+      ctx.scale(face * k, k);
       ctx.drawImage(img, -w / 2, -cy, w, h);
       ctx.restore();
       return;
@@ -671,7 +676,7 @@ export function createHelpers(api) {
     // The body's look (which leg and arm are in front) goes with the head: a flipped head was
     // fitted in head-fit.html onto the body as drawn facing right, so the whole figure is that
     // picture walking left and its mirror image walking right. Hands still reach the way they go.
-    const bd = headFlipped(h.look) ? -d : d;
+    const bd = hasArt(h.look) ? -d : d;
     const moving = (!h.sit && !(h.down > 0.05) && h.act <= 0 && (h.state !== "inside" || (h.task && h.wait <= 0))) || Math.abs(h.push) > 0.05;
     const step = moving ? Math.sin(h.walk) : 0;
     const seated = Math.max(h.sit, h.down);
@@ -790,7 +795,7 @@ export function createHelpers(api) {
     const saved = ctx;
     ctx = cv.getContext("2d");
     ctx.scale(dpr, dpr);
-    const fake = { look, shirt, pants, x: 0, z: 0, sit: 0, down: 0, act: 0, wave: 0, lean: 0, push: 0, umbrella: 0, walk: 0, state: "inside", task: null, wait: 1, fallDir: 1, away: !!opts.away, dir: opts.dir || (headFlipped(look) ? -1 : 1) };
+    const fake = { look, shirt, pants, x: 0, z: 0, sit: 0, down: 0, act: 0, wave: 0, lean: 0, push: 0, umbrella: 0, walk: 0, state: "inside", task: null, wait: 1, fallDir: 1, away: !!opts.away, dir: opts.dir || (hasArt(look) ? -1 : 1) };
     drawHelper(fake, { x: 45, y: 106, unit: 190 });
     ctx = saved;
   }

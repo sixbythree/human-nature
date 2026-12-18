@@ -3,6 +3,7 @@
 ## Before / during the Winter Show (Dec 18–19, 2026)
 - On site: press `H` with an average-height person to set the pointer height; tune `[` `]` hand distance; real-camera check of the practice round
 - Delete test visits via `gardeners.html?admin`
+- Show computer: Chrome with `--autoplay-policy=no-user-gesture-required` (sound with no click); real-camera check of the peace-sign guide
 - Multiple hands: only the two closest garden; extras drawn faded with a "Lots of hands!" note; optional group gesture (3+ open hands waving → rainbow)
 - Serve the gallery on six-hq.com itself (Vercel rewrite to GitHub Pages, trailing-slash URL)
 - EmailJS: service + template (`{{to_email}}`, `{{link}}`, `{{harvest}}`); paste IDs into `show-config.js`

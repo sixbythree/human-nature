@@ -17,9 +17,11 @@ const STUCK = 15;   // seconds on one step before it moves on by itself
 const FADE = 0.45;  // seconds a done card takes to fade out before the next one fades in
 const NICE = 3;     // seconds between a gesture done and the next step (a breather; the next one is named)
 
-export function createPractice({ $, sound, onDone, skip = [] }) {
-  // Steps left out for this show (sowing, when the helpers plant instead).
-  const STEPS = ALL_STEPS.filter((s) => !skip.includes(s.anim));
+export function createPractice({ $, sound, onDone, skip = [], peaceGuide = false }) {
+  // Steps left out for this show (sowing, when the helpers plant instead). With peaceGuide
+  // (the show) the guide opens with a peace sign instead of the T.
+  const STEPS = ALL_STEPS.filter((s) => !skip.includes(s.anim))
+    .map((s) => (peaceGuide && s.anim === "t" ? { ...s, draw: "peace", how: "Hold up a peace sign to see every gesture" } : s));
   let step = -1;
   let t = 0;
   let tryingAt = -10;
@@ -46,7 +48,7 @@ export function createPractice({ $, sound, onDone, skip = [] }) {
     const ctx = cv.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, 200, 140);
-    if (step >= 0) CARD_ANIMS[STEPS[step].anim]?.(ctx, now / 1000);
+    if (step >= 0) CARD_ANIMS[STEPS[step].draw || STEPS[step].anim]?.(ctx, now / 1000);
     raf = requestAnimationFrame(draw);
   }
 

@@ -11,6 +11,7 @@
 //   pinch   thumb and index touching, the other three folded down     -> select / pick a plant, close
 //   peace   index and middle up, the others curled, moved left/right  -> choose a seed (held)
 //   T       a time-out: one flat hand upright, the other flat across its fingertips -> show the gestures
+//   peace   (the show, where seeds aren't chosen by gesture) a peace sign held up -> show the gestures
 //
 // Rays and praying are read from the body when it's in view, and from the two hands when
 // you're too close for the camera to see your shoulders.
@@ -96,6 +97,7 @@ export const TUNING = {
   pointHold: 0.1,       // extra seconds pointing (or making a peace sign) before it counts
   pointRelease: 0.25,   // seconds without it before it ends (a peace sign then chooses the seed)
   tHold: 0.5,           // seconds the time-out T must be held to show the gestures
+  peaceHold: 0.6,       // seconds a peace sign must be held to show the gestures (the show)
   palmHold: 0.5,        // seconds one open hand held still counts as a resting palm
   palmStill: 0.8,       // …moving less than this many hand sizes
   dupGap: 0.45,         // two hands found this close (hand sizes) are one hand found twice
@@ -879,9 +881,12 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     if (!bodyFresh) state.bodyPts = null;
 
     // The time-out T shows the gestures. It's checked first, so it isn't read as anything else.
-    if (checkT()) {
+    // In the show (no seed gestures), a peace sign held up does it too: much easier to get.
+    const peaceUp = !seedGestures && active !== "drag" && tracked.some((tr) => t - tr.t < keep(0.25) && !tr.lost && tr.peace);
+    const timeout = checkT() || peaceUp;
+    if (timeout) {
       tTime += dt;
-      if (tTime > TUNING.tHold && !tFired) {
+      if (tTime > (peaceUp ? TUNING.peaceHold : TUNING.tHold) && !tFired) {
         tFired = true;
         if (active === "drag") endDrag(t);
         else if (active && active !== "sun" && active !== "rain") endActive(t, 0);
