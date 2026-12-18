@@ -5,15 +5,18 @@ Plain HTML/CSS/ES modules, no build step. Hosted on GitHub Pages from `main` (ht
 
 ## Folders
 - `app/` — working version
-  - `script.js` game loop, drawing, input · `gestures.js` gesture detection + `TUNING` · `plants.js` species and growth · `farm.js` profile, saving · `scenery.js` backdrops
+  - `script.js` game loop, drawing, input · `gestures.js` gesture detection + `TUNING` · `plants.js` species and growth · `farm.js` profile, saving · `scenery.js` backdrops, trees · `helpers.js` ITP helper characters · `creatures.js` birds, insects, pests · `sound.js` Web Audio sound · `hand-art.js` drawn hands for the gestures card
   - `show.js` show-mode flow, Firestore, dwell buttons · `opening.js` opening mirror (light mode by default) · `character.js` 2D plant character (`?mirror=character`) · `paint.js` Gemini portraits · `show-config.js` show settings (public)
-  - `take.html` / `take.js` take-home page · `plant-info.js` + `plant-photos/` generated plant data
+  - `take.html` / `take.js` take-home page · `plant-info.js` + `plant-photos/` generated plant data · `characters/` helper head SVGs (vectors only, extracted from Sammy's art)
 - `original/` — class version, frozen
-- `tools/fetch-plants.mjs` — regenerate plant info · `tools/gemini-portrait.mjs` — try Gemini styles (`tools/gemini-test/` is gitignored) · `tools/gemini-art.mjs` — Garden Spirit character + plant growth strips, style ref `field-4x3.png` (output in gitignored `tools/gemini-art/out/`)
+- `tools/serve.mjs` — dev server (`npm run dev`), saves the garden to `saves/`; refuses `.git`, `SVG/`, `saves/`, key files
+- `tools/fetch-plants.mjs` — fetch plant info for species missing from `plant-info.js` (`--all` refetches) · `tools/gemini-portrait.mjs` — try Gemini styles (`tools/gemini-test/` is gitignored) · `tools/gemini-art.mjs` — Garden Spirit character + plant growth strips, style ref `field-4x3.png` (output in gitignored `tools/gemini-art/out/`)
 - `firestore.rules` — paste into the show's Firebase project
 
 ## Run locally
-`npm run dev` (or `npx serve .`) then http://localhost:3000/app/ (or `/app/?show`). Camera needs localhost or https.
+`npm run dev` then http://localhost:3000/app/ (show mode) or `/app/?classic`. `npx serve .` still works but doesn't save to disk. Camera needs localhost or https.
 
 ## Secrets
 None in the repo. Gemini key lives only in the show laptop's localStorage. For the tool scripts, a key can go in `tools/.gemini-key` (gitignored).
+
+`SVG/` (Sammy's source art with classmates' reference photos, names and emails) is gitignored and never served; only the extracted vector heads in `app/characters/` are used. `saves/` is gitignored.

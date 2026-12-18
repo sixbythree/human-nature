@@ -3,11 +3,11 @@
 A field of plants tended with the body through a webcam (ml5 bodyPose + handPose), with real plant information, and a Winter Show mode for a collective garden.
 
 ## Pages
-- `app/index.html` — the game. `?show` turns on show mode. Other flags: `?debug`, `?fast`, `?hover=off`, `?speed=N`, `?gemini=KEY|clear` (show laptop only), `?mirror=character` (2D plant character instead of the camera picture; see below).
+- `app/index.html` — the game. Show mode is the default; `?classic` gives the old single-player game (intro, market, farms). Other flags: `?mute`, `?music=off`, `?debug`, `?fast`, `?hover=off`, `?speed=N`, `?gemini=KEY|clear` (show laptop only), `?mirror=character` (2D plant character instead of the camera picture; see below).
 - `app/take.html?v=<visitId>` — a visitor's take-home page; without `v`, a guide to every plant.
 
 ## Gestures
-Sun: O over the head, or hands on head · Rain: back of an open hand · Sow: hold an OK sign (other three fingers up) · Select/pick: pinch (other three fingers folded) or hover ~1.1 s with an open hand · Cut: karate chop · Look: fist drag · Choose seed: point and move.
+Sun: O over the head, or hands on head · Rain: back of an open hand · Sow: hold an OK sign (other three fingers up) · Select/pick: pinch (other three fingers folded) or hover ~1.1 s with an open hand · Cut: karate chop · Look: fist drag · Choose seed: point and move (10 crops, keys 1–0) · Close the plant card: point, then fist · Time-out card: T (fist closes; 1–4 fingers turn pages) · Fan a hand over helpers: a gust knocks them over.
 
 ## Show flow
 opening (light mirror; body seen 2.5 s → 3-2-1 → filter snapshot + plain frame) → playing (Gemini paints in background; harvest tally; "I'm done" or 15 s absent) → goodbye (portrait/painting, haul, QR, email; 90 s) → opening.
@@ -22,3 +22,12 @@ opening (light mirror; body seen 2.5 s → 3-2-1 → filter snapshot + plain fra
 
 ## External services
 iNaturalist + Wikipedia (snapshot at build time), Gemini image API (`gemini-2.5-flash-image` default, set in `show-config.js`), EmailJS, Firebase (Firestore + Anonymous auth), MediaPipe selfie segmenter (opening mirror).
+
+## Garden life (1.4.0)
+- **Plants** (`app/plants.js`): 10 sowable crops (tomato, pepper, eggplant, blueberry, strawberry, sunflower, pumpkin, basil, lavender, onion), wild raspberry and golden cherry tomato (bird seeds), aloe vera (a helper's gift), 4 weeds. `FAMILIES` maps each to a plant family.
+- **Family beds** (`script.js`): every second, same-family living crops within 0.32 (x) / 0.26 (z) of each other are chained into beds of 2+, drawn as tinted soil with a sign; the first bed of each family shows a fact.
+- **Plant card**: photo, kind + family chips, life-stage track, status, sun/rain clocks, about, "Did you know?" (`PLANT_INFO.knownFor`), relatives and bed, planted by, one gesture hint, photo credit.
+- **Helpers** (`app/helpers.js`): 18 named ITP characters (`app/characters/*.svg`, vectors only), up to 3–4 inside at a time; tasks wander / shoo / pick / weed / water / slide / picnic.
+- **Creatures** (`app/creatures.js`): birds, bees, ladybugs, butterflies, squirrel, ants; pests (caterpillars etc.) eat plants.
+- **Weather**: rain prayers succeed ~65% (+20% per miss); natural sun for 10–20 s every 40–80 s.
+- **Saving**: browser localStorage as before; with `tools/serve.mjs`, also `GET/POST /api/garden?mode=show|classic` → `saves/garden-<mode>.json` (gitignored), hourly backups in `saves/backups/`.

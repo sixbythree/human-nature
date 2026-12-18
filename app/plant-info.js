@@ -295,7 +295,7 @@ export const PLANT_INFO = {
     "common": "field bindweed",
     "latin": "Convolvulus arvensis",
     "family": "Convolvulaceae",
-    "summary": "Convolvulus arvensis, or field bindweed, is a species of bindweed in the Convolvulaceae native to Europe and Asia. It is a rhizomatous and climbing or creeping herbaceous perennial plant with stems growing to 0.5\u20132 metres (1.6\u20136.6\u00a0ft) in length. It is usually found at ground level with small white and pink flowers.",
+    "summary": "Convolvulus arvensis, or field bindweed, is a species of bindweed in the Convolvulaceae native to Europe and Asia. It is a rhizomatous and climbing or creeping herbaceous perennial plant with stems growing to 0.5–2 metres (1.6–6.6 ft) in length. It is usually found at ground level with small white and pink flowers.",
     "knownFor": "A morning-glory relative whose seeds can stay alive in soil for decades. It twines counterclockwise around anything nearby.",
     "uses": "Mostly a problem plant, but its flowers feed bees and moths.",
     "photos": [
@@ -318,6 +318,180 @@ export const PLANT_INFO = {
     "links": {
       "wikipedia": "https://en.wikipedia.org/wiki/Convolvulus%20arvensis",
       "inaturalist": "https://www.inaturalist.org/taxa/53021"
+    }
+  },
+  "raspberry": {
+    "common": "red raspberry",
+    "latin": "Rubus idaeus",
+    "family": "Rosaceae",
+    "summary": "Rubus idaeus is a red-fruited species of Rubus native to Eurasia and commonly cultivated in other temperate regions.",
+    "knownFor": "A raspberry isn't one berry: it's a cluster of tiny fruits called drupelets, each with its own seed. It comes away hollow because it leaves its core on the plant.",
+    "uses": "Fruit, fresh and in jam. The leaves have long been brewed as a tea.",
+    "photos": [
+      {
+        "src": "plant-photos/raspberry-1.jpg",
+        "credit": "(c) Анна Синичкина, some rights reserved (CC BY-NC), uploaded by Анна Синичкина",
+        "license": "CC BY-NC"
+      },
+      {
+        "src": "plant-photos/raspberry-2.jpg",
+        "credit": "(c) Else Mikkelsen, some rights reserved (CC BY-NC), uploaded by Else Mikkelsen",
+        "license": "CC BY-NC"
+      },
+      {
+        "src": "plant-photos/raspberry-3.jpg",
+        "credit": "(c) Ole Husby, some rights reserved (CC BY-SA)",
+        "license": "CC BY-SA"
+      }
+    ],
+    "links": {
+      "wikipedia": "https://en.wikipedia.org/wiki/Rubus_idaeus",
+      "inaturalist": "https://www.inaturalist.org/taxa/54436"
+    }
+  },
+  "goldcherry": {
+    "common": "cherry tomato",
+    "latin": "Solanum lycopersicum var. cerasiforme",
+    "family": "Solanaceae",
+    "summary": "The cherry tomato is a type of small round tomato believed to be an intermediate genetic admixture between wild currant-type tomatoes and domesticated garden tomatoes. Cherry tomatoes range in size from a thumbtip up to the size of a golf ball, and can range from spherical to slightly oblong in shape. Although usually red, other colours such as orange, yellow, green, purple, and black also exist. Those shaped like an oblong share characteristics with plum tomatoes and are known as grape tomatoes. The cherry tomato is regarded as a botanical variety of the cultivated berry, Solanum lycopersicum var. cerasiforme.",
+    "knownFor": "Cherry tomatoes are the closest living relatives of the wild tomatoes the first farmers picked in South America.",
+    "uses": "Eaten raw as a snack, in salads, or roasted whole.",
+    "photos": [
+      {
+        "src": "plant-photos/goldcherry-1.jpg",
+        "credit": "no rights reserved, uploaded by 葉子",
+        "license": "CC0"
+      },
+      {
+        "src": "plant-photos/goldcherry-2.jpg",
+        "credit": "(c) Fabien Piednoir, some rights reserved (CC BY-SA), uploaded by Fabien Piednoir",
+        "license": "CC BY-SA"
+      },
+      {
+        "src": "plant-photos/goldcherry-3.jpg",
+        "credit": "no rights reserved, uploaded by 葉子",
+        "license": "CC0"
+      }
+    ],
+    "links": {
+      "wikipedia": "https://en.wikipedia.org/wiki/Cherry_tomato",
+      "inaturalist": "https://www.inaturalist.org/taxa/242951"
+    }
+  },
+  "aloe": {
+    "common": "aloe vera",
+    "latin": "Aloe vera",
+    "family": "Asphodelaceae",
+    "summary": "Aloe vera is a succulent plant species of the genus Aloe. It is widely distributed and is considered an invasive species in many regions of the world.",
+    "knownFor": "A succulent: its thick leaves store water so it can go weeks without rain. It's grown so widely that no one is sure where it first grew wild.",
+    "uses": "The clear gel inside the leaves is used to soothe sunburn and in skin creams and drinks.",
+    "photos": [
+      {
+        "src": "plant-photos/aloe-1.jpg",
+        "credit": "(c) Forest and Kim Starr, some rights reserved (CC BY)",
+        "license": "CC BY"
+      },
+      {
+        "src": "plant-photos/aloe-2.jpg",
+        "credit": "(c) jrebman, some rights reserved (CC BY-NC), uploaded by jrebman",
+        "license": "CC BY-NC"
+      },
+      {
+        "src": "plant-photos/aloe-3.jpg",
+        "credit": "(c) lichiehchung, some rights reserved (CC BY-NC)",
+        "license": "CC BY-NC"
+      }
+    ],
+    "links": {
+      "wikipedia": "https://en.wikipedia.org/wiki/Aloe_vera",
+      "inaturalist": "https://www.inaturalist.org/taxa/126882"
+    }
+  },
+  "basil": {
+    "common": "Sweet basil",
+    "latin": "Ocimum basilicum",
+    "family": "Lamiaceae",
+    "summary": "Basil, also called great basil, is a culinary herb of the family Lamiaceae (mints). It is a tender plant and is used in cuisines worldwide. In Western cuisine, the generic term \"basil\" refers to the variety also known as Genovese basil or sweet basil. Basil is native to tropical and subtropical Asia and Australasia from India and Sri Lanka east to southeastern China, Taiwan, and south through Southeast Asia, the Philippines, New Guinea, to northern Australia. In temperate climates basil is treated as an annual plant, but it can be grown as a short-lived perennial or biennial in warmer horticultural zones with tropical or Mediterranean climates.",
+    "knownFor": "A mint-family herb: look for the square stem and leaves in opposite pairs that all mints share. Its smell comes from oils stored in tiny glands on the leaves.",
+    "uses": "The leaves flavour pesto, Thai and Italian food, and it's often planted beside tomatoes.",
+    "photos": [
+      {
+        "src": "plant-photos/basil-1.jpg",
+        "credit": "(c) Sune Holt, some rights reserved (CC BY-NC), uploaded by Sune Holt",
+        "license": "CC BY-NC"
+      },
+      {
+        "src": "plant-photos/basil-2.jpg",
+        "credit": "(c) Marco Polo amarillas vargas, some rights reserved (CC BY-NC), uploaded by Marco Polo amarillas vargas",
+        "license": "CC BY-NC"
+      },
+      {
+        "src": "plant-photos/basil-3.jpg",
+        "credit": "(c) Young Chan, some rights reserved (CC BY-NC), uploaded by Young Chan",
+        "license": "CC BY-NC"
+      }
+    ],
+    "links": {
+      "wikipedia": "https://en.wikipedia.org/wiki/Basil",
+      "inaturalist": "https://www.inaturalist.org/taxa/61398"
+    }
+  },
+  "lavender": {
+    "common": "Common Lavender",
+    "latin": "Lavandula angustifolia",
+    "family": "Lamiaceae",
+    "summary": "Lavandula angustifolia, formerly L. officinalis, is a flowering plant in the family Lamiaceae, native to the Mediterranean basin. Its common names include lavender, true lavender and English lavender ; also garden lavender, common lavender and narrow-leaved lavender.\"Lavandula angustifolia Mill\". Plants of the World Online. Royal Botanic Gardens, Kew. Retrieved 27 September 2026.",
+    "knownFor": "Another mint-family plant, from the dry hills of the Mediterranean. Its name may come from the Latin lavare, 'to wash', since Romans scented their baths with it.",
+    "uses": "Perfume, soap, tea and honey. Bees and butterflies love its flowers.",
+    "photos": [
+      {
+        "src": "plant-photos/lavender-1.jpg",
+        "credit": "(c) epicnom, some rights reserved (CC BY-NC)",
+        "license": "CC BY-NC"
+      },
+      {
+        "src": "plant-photos/lavender-2.jpg",
+        "credit": "(c) Andrey Zharkikh, some rights reserved (CC BY)",
+        "license": "CC BY"
+      },
+      {
+        "src": "plant-photos/lavender-3.jpg",
+        "credit": "(c) Andrey Zharkikh, some rights reserved (CC BY)",
+        "license": "CC BY"
+      }
+    ],
+    "links": {
+      "wikipedia": "https://en.wikipedia.org/wiki/Lavandula_angustifolia",
+      "inaturalist": "https://www.inaturalist.org/taxa/133395"
+    }
+  },
+  "onion": {
+    "common": "Common Onion",
+    "latin": "Allium cepa",
+    "family": "Amaryllidaceae",
+    "summary": "The onion, also known as the bulb onion or common onion, is a vegetable that is the most widely cultivated species of the genus Allium. The shallot is a botanical variety of the onion which was classified as a separate species until 2011. The onion's close relatives include garlic, scallion, leek, and chives.",
+    "knownFor": "The bulb is made of layers of swollen leaf bases. Cutting it breaks cells that release a gas that makes your eyes water.",
+    "uses": "Cooked in food almost everywhere on Earth. Its relatives include garlic, leeks and chives.",
+    "photos": [
+      {
+        "src": "plant-photos/onion-1.jpg",
+        "credit": "(c) Monteregina (Nicole), some rights reserved (CC BY-NC-SA)",
+        "license": "CC BY-NC-SA"
+      },
+      {
+        "src": "plant-photos/onion-2.jpg",
+        "credit": "(c) Wuyongzheng, some rights reserved (CC BY)",
+        "license": "CC BY"
+      },
+      {
+        "src": "plant-photos/onion-3.jpg",
+        "credit": "(c) H. Zell, some rights reserved (CC BY-SA)",
+        "license": "CC BY-SA"
+      }
+    ],
+    "links": {
+      "wikipedia": "https://en.wikipedia.org/wiki/Onion",
+      "inaturalist": "https://www.inaturalist.org/taxa/48592"
     }
   }
 };

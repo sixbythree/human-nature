@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Human Nature: tend a field of plants with your body. Make an O for the sun, show the backs of your hands for rain, hold up an OK sign to sow seeds and chop down weeds.">
+  <meta name="description" content="Human Nature: tend a field of plants with your body. Make an O for the sun, pray for rain, hold up an OK sign to sow seeds and chop down weeds.">
   <title>Human Nature — Shared Minds</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -35,17 +35,29 @@
       <span class="hud-label">Basket</span>
       <strong id="stat-basket" class="hud-value">0</strong>
     </button>
-    <div class="hud-card">
+    <div class="hud-card hud-stat">
       <span class="hud-label">Ripe</span>
       <strong id="stat-fruit" class="hud-value">0</strong>
     </div>
-    <div class="hud-card">
+    <div class="hud-card hud-stat">
       <span class="hud-label">Growing</span>
       <strong id="stat-growing" class="hud-value">0</strong>
     </div>
-    <div class="hud-card">
+    <div class="hud-card hud-stat">
       <span class="hud-label">To cut</span>
       <strong id="stat-bad" class="hud-value">0</strong>
+    </div>
+    <div id="meters" class="gauges">
+      <div id="meter-sun" class="gauge" data-state="low">
+        <span class="gauge-icon" data-icon="sun"></span>
+        <span class="gauge-track"><span id="meter-sun-fill" class="gauge-fill"></span><span class="gauge-red"></span></span>
+        <span id="meter-sun-label" class="gauge-label">Needs sun</span>
+      </div>
+      <div id="meter-water" class="gauge" data-state="good">
+        <span class="gauge-icon" data-icon="drop"></span>
+        <span class="gauge-track"><span id="meter-water-fill" class="gauge-fill"></span><span class="gauge-red"></span></span>
+        <span id="meter-water-label" class="gauge-label">Good</span>
+      </div>
     </div>
     <div class="hud-card hud-water">
       <span class="hud-label">Water</span>
@@ -56,7 +68,7 @@
     <button id="new-field" class="ghost" type="button">New field</button>
   </header>
 
-  <button id="seed-chip" class="seed-chip" type="button" title="Choose a seed: click, press 1–7, or point one finger up">
+  <button id="seed-chip" class="seed-chip" type="button" title="Choose a seed: click, press 1–0, or point one finger up">
     <span id="seed-swatch" class="seed-swatch"></span>
     <span class="seed-chip-label">Sowing</span>
     <strong id="seed-name">Tomato</strong>
@@ -66,7 +78,7 @@
   <section id="seed-picker" class="seed-picker" hidden aria-label="Choose a seed">
     <p class="seed-picker-title">Choose a seed
       <span class="seed-picker-hint gesture-only">Move your pointing hand left or right, then drop it to choose</span>
-      <span class="seed-picker-hint mouse-only">Click one, or press 1–7</span>
+      <span class="seed-picker-hint mouse-only">Click one, or press 1–0</span>
     </p>
     <div id="seed-cards" class="seed-cards"></div>
   </section>
@@ -96,6 +108,53 @@
 
   <p id="toast" class="toast" aria-live="polite"></p>
 
+  <div id="nudge" class="nudge" aria-live="polite">
+    <span id="nudge-icon" class="nudge-icon" aria-hidden="true"></span>
+    <strong id="nudge-title" class="nudge-title"></strong>
+    <span id="nudge-sub" class="nudge-sub"></span>
+  </div>
+
+  <!-- The gestures card: make a time-out T with your hands (or press G). It pauses the garden. -->
+  <section id="controls" class="controls" hidden aria-labelledby="controls-title">
+    <h2 id="controls-title">How to grow the garden</h2>
+    <nav class="controls-tabs" aria-label="Pages">
+      <button type="button" data-page="1"><b>1</b> How to play</button>
+      <button type="button" data-page="2"><b>2</b> The garden</button>
+      <button type="button" data-page="3"><b>3</b> Plants</button>
+      <button type="button" data-page="4"><b>4</b> The helpers</button>
+    </nav>
+    <div class="controls-page" data-page="1">
+    <ul class="controls-grid">
+      <li><canvas data-anim="sun"></canvas><strong>Sun</strong><span>Spread your open hands up high</span></li>
+      <li><canvas data-anim="rain"></canvas><strong>Rain</strong><span>Put your hands together</span></li>
+      <li><canvas data-anim="sow"></canvas><strong>Sow</strong><span>Hold up an OK sign</span></li>
+      <li><canvas data-anim="seeds"></canvas><strong>Choose a seed</strong><span>Peace sign, slide, drop it</span></li>
+      <li><canvas data-anim="pick"></canvas><strong>Pick</strong><span>Point at a plant and hold</span></li>
+      <li><canvas data-anim="cut"></canvas><strong>Cut weeds, shoo bugs</strong><span>Point at a weed, then chop. Chop near a bug to shoo it</span></li>
+      <li><canvas data-anim="look"></canvas><strong>Look around</strong><span>Fist, pull, let go</span></li>
+      <li><canvas data-anim="close"></canvas><strong>Close a card</strong><span>Close your pointing hand into a fist</span></li>
+    </ul>
+    </div>
+    <div class="controls-page" data-page="2" hidden>
+      <p class="page-lede">Today in the garden, everyone together</p>
+      <dl id="page-stats" class="page-stats"></dl>
+    </div>
+    <div class="controls-page" data-page="3" hidden>
+      <p class="page-lede">What grows here. Birds bring some plants you can't plant yourself.</p>
+      <ul id="page-plants" class="page-plants"></ul>
+    </div>
+    <div class="controls-page" data-page="4" hidden>
+      <p class="page-lede">The helpers drop by to look after the garden. Each one decides on its own what to do: shoo bugs, pick, water, weed, picnic, slide in the rain.</p>
+      <ul id="page-helpers" class="page-helpers"></ul>
+    </div>
+    <p class="controls-foot"><canvas data-anim="fist" class="controls-t"></canvas>Hold up <strong>1 to 4 fingers</strong> to change page · make a <strong>fist</strong> to close this and carry on</p>
+  </section>
+
+  <aside id="you-badge" class="you-badge" hidden aria-label="Your gardener">
+    <canvas id="you-pic" width="90" height="110"></canvas>
+    <span>You</span>
+  </aside>
+
   <video id="video" class="camera-video" playsinline muted aria-hidden="true"></video>
   <aside id="camera" class="camera" data-mirror="false" hidden>
     <canvas id="mirror" class="mirror" width="320" height="240" aria-label="You, mirrored, from the webcam"></canvas>
@@ -108,29 +167,35 @@
   <section id="guide" class="guide" data-open="false" aria-label="Gestures">
     <button id="guide-toggle" class="guide-toggle" type="button" aria-expanded="false" aria-controls="guide-list">Gestures</button>
     <ul id="guide-list" class="guide-list">
-      <li><strong>Sun</strong> Make an O: arms over your head, hands together <kbd>O</kbd></li>
-      <li><strong>Rain</strong> Show the back of an open hand <kbd>R</kbd></li>
+      <li><strong>Sun</strong> Make an O with your arms over your head, or spread your open hands up high like rays <kbd>O</kbd></li>
+      <li><strong>Rain</strong> Praying hands: palms together in front of your chest <kbd>R</kbd></li>
       <li><strong>Seeds</strong> Hold an OK sign over the field (thumb and index touching, other fingers up): seeds fall from your fingers <kbd>S</kbd></li>
       <li><strong>Cut</strong> Pinch a plant, then karate chop: swing one flat hand down fast <kbd>C</kbd></li>
       <li><strong>Look</strong> Close your fist and pull <kbd>drag</kbd></li>
-      <li><strong>Name / pick</strong> Hover an open hand on a plant, or pinch it (thumb and index touching, other fingers folded), to select it and pick ripe fruit; pinch again to close <kbd>click</kbd></li>
-      <li><strong>Choose seeds</strong> Point one finger up, move left or right, then drop it <kbd>1–7</kbd></li>
+      <li><strong>Name / pick</strong> Point at a plant and hold, or pinch it (thumb and index touching, other fingers folded) to see what it is and pick ripe fruit; pinch empty ground or move away to close <kbd>click</kbd></li>
+      <li><strong>Choose seeds</strong> Make a peace sign, move left or right, then drop it <kbd>1–0</kbd></li>
     </ul>
   </section>
 
   <div id="info" class="info" hidden role="dialog" aria-labelledby="info-name">
     <button id="info-close" class="info-close" type="button" aria-label="Close">&times;</button>
-    <span id="info-kind" class="info-kind"></span>
-    <strong id="info-name" class="info-name"></strong>
-    <em id="info-latin" class="info-latin"></em>
-    <figure class="info-photo" id="info-photo" hidden>
-      <img id="info-img" alt="">
-      <figcaption id="info-credit"></figcaption>
-    </figure>
+    <header class="info-head">
+      <figure class="info-photo" id="info-photo" hidden><img id="info-img" alt=""></figure>
+      <div class="info-title">
+        <div class="info-chips"><span id="info-kind" class="info-kind"></span><span id="info-family" class="info-family"></span></div>
+        <strong id="info-name" class="info-name"></strong>
+        <em id="info-latin" class="info-latin"></em>
+      </div>
+    </header>
+    <ol id="info-stages" class="info-stages" aria-label="Life stage"></ol>
     <p id="info-status" class="info-status"></p>
+    <div id="info-clocks" class="info-clocks" hidden></div>
     <p id="info-about" class="info-about"></p>
-    <p id="info-known" class="info-known"></p>
+    <div id="info-known-box" class="info-known-box"><span class="info-known-label">Did you know?</span><p id="info-known" class="info-known"></p></div>
+    <p id="info-relatives" class="info-relatives"></p>
+    <p id="info-by" class="info-by" hidden><canvas id="info-by-pic" width="90" height="110"></canvas><span id="info-by-text"></span></p>
     <p id="info-hint" class="info-hint"></p>
+    <p id="info-credit" class="info-credit"></p>
   </div>
 
   <section id="pause" class="overlay" aria-labelledby="pause-title" hidden>
@@ -144,7 +209,7 @@
     </div>
   </section>
 
-  <!-- Winter Show (?show): the opening mirror, the visitor's harvest, and the goodbye screen. -->
+  <!-- Winter Show (the default; ?classic for the old game): the opening mirror, the visitor's harvest, and the goodbye screen. -->
   <section id="show-opening" class="show-opening" hidden aria-labelledby="opening-title">
     <canvas id="opening-canvas" class="opening-canvas" aria-label="You, from the camera, turned into a plant person"></canvas>
     <div class="opening-text">

@@ -7,11 +7,17 @@
 - Test the reworked gestures on the real camera with the `D` overlay (per-hand pose, finger bends, touch, tip-palm); tune `TUNING` in `app/gestures.js`
 - Try `?show&mirror=character` on the real camera; decide if it becomes the show default
 - Delete visitor photos/visits from Firestore after the show
+- Restart `npm run dev` on the show laptop so the garden saves to disk
+- Real-camera check of the fan gust, finger-count pages, visitor badge and bottom-of-screen pointing
+- Gesture pictures: put a Gemini key in `tools/.gemini-key`, run `node tools/gemini-art.mjs hands`, review on the card (G); rerun single ones (`hands sun rain`) until they're right
 
 ## Next
+- Plant discovery: a "what plant are you?" wheel each new visitor spins at the start (new species and families shipped in 1.4.0)
 - Plant character: angry storm mood (wind, dark sky) and how visitors trigger it
 - Plant character: generate the Garden Spirit with `tools/gemini-art.mjs character` (model sheet + calm/sunny/happy-rain/sad/asleep), then cut into parts and rig as a cutout puppet
 - Clearer plant illustrations: generate growth strips with `tools/gemini-art.mjs plants`; if liked, replace procedural plants with stage sprites
 - Art pass on the field and garden (AI-generated backdrop, restyled plants)
 - Gesture training (ml5 neuralNetwork on keypoints) if heuristics still miss
 - Short animated clip of the painted portrait (Veo) as a take-home extra
+- More plant families (e.g. legumes: beans and peas) and a family collection page
+- Helpers plant gifts and wild seeds into the matching family bed

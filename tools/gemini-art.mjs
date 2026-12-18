@@ -4,6 +4,8 @@
 //   node tools/gemini-art.mjs character            the garden spirit: model sheet + weather moods
 //   node tools/gemini-art.mjs plants               a growth strip for every species
 //   node tools/gemini-art.mjs plants tomato pepper just those
+//   node tools/gemini-art.mjs hands                one picture per gesture, straight into app/gestures/
+//   node tools/gemini-art.mjs hands sun rain       just those (rerun to try again)
 //   MODEL=gemini-2.5-flash-image node tools/gemini-art.mjs …   (faster, cheaper drafts)
 //
 // The key comes from GEMINI_API_KEY or tools/.gemini-key (both kept out of git).
@@ -13,6 +15,7 @@ import { readFile, writeFile, mkdir, readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, "..");
@@ -70,7 +73,27 @@ const PLANTS = {
   bindweed: STRIP("field bindweed (Convolvulus arvensis): a twining vine with arrow-shaped leaves that winds around anything nearby", ["a sprout with two seed leaves", "a short vine with arrow-shaped leaves", "twining up a small stick", "white and pale pink trumpet flowers", "smothering a small plant beside it, seed pods forming"]),
 };
 
-async function generate(name, prompt, aspectRatio) {
+// ---------- gestures: the pictures on the gestures card ----------
+// Hands are drawn as soft leaf-green "plant person" hands (the garden's own people), not any
+// particular skin tone. Each picture sits on a plain off-white circle so it can also be shown
+// big in the middle of the game while that gesture is held.
+const HAND = `A pair of stylised cartoon hands of a friendly plant person, drawn as if seen by someone facing them: ` +
+  `soft leaf-green skin (#9cc27a) with slightly lighter palms, rounded fingers, five fingers each, correct anatomy, clear readable pose. `;
+const GESTURE = (pose) => `${STYLE} An instructional icon for a gesture-controlled garden game: ${HAND}${pose} ` +
+  `Centred on a plain flat off-white (#fbf8ee) background, generous empty margin all round, nothing else in the picture, no arms past the wrists, no face, no body.`;
+const HANDS = {
+  sun: GESTURE("Both open hands raised high and held wide apart, fingers spread out like sun rays, palms facing the viewer, with short warm yellow ray lines fanning out around the fingers and a small round yellow sun glowing between the hands."),
+  rain: GESTURE("Both hands pressed flat together in a prayer pose in the middle, fingers pointing up, with a few soft blue raindrops falling around them."),
+  sow: GESTURE("One hand only, held up making an OK sign: thumb tip and index fingertip touching to form a clear round ring, the other three fingers straight up. A few small tan seeds falling from the ring toward a strip of soil below."),
+  seeds: GESTURE("One hand only, held up making a peace sign: index and middle fingers up in a V, ring and pinky folded down under the thumb. Below it, three small round seeds in a row (red, orange, green) with a curved arrow showing the hand sliding left and right."),
+  pick: GESTURE("One hand only, index finger pointing at a small tomato plant on the right with one bright red ripe tomato, the other fingers curled; a thin circular progress ring around the fingertip."),
+  cut: GESTURE("One hand only, held flat and edge-on like a karate chop, little finger side down, swinging down onto a small purple-flowered weed, with three short motion lines above the hand."),
+  look: GESTURE("One hand only, a closed fist, knuckles toward the viewer, pulling to the left, with a bold curved arrow pointing left and a few small plants behind it."),
+  close: GESTURE("One hand shown twice side by side with a small arrow between them: on the left pointing with the index finger, on the right the same hand closed into a fist."),
+  t: GESTURE("Two flat hands making a sports time-out T sign: one hand upright with fingers pointing up, the other hand flat and horizontal resting on its fingertips."),
+};
+
+async function generate(name, prompt, aspectRatio, outFile) {
   const ref = (await readFile(STYLE_REF)).toString("base64");
   const t0 = Date.now();
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
@@ -87,9 +110,14 @@ async function generate(name, prompt, aspectRatio) {
   const part = data.candidates?.[0]?.content?.parts?.find((p) => p.inlineData || p.inline_data);
   const img = part && (part.inlineData || part.inline_data);
   if (!img) return console.log(`${name}: no image (${data.candidates?.[0]?.finishReason || "?"}) (${secs}s)`);
-  const n = (await readdir(OUT)).filter((f) => f.startsWith(`${name}--`)).length + 1;
-  const file = path.join(OUT, `${name}--${MODEL}--${n}.${img.mimeType?.includes("jpeg") ? "jpg" : "png"}`);
+  let file = outFile;
+  if (!file) {
+    const n = (await readdir(OUT)).filter((f) => f.startsWith(`${name}--`)).length + 1;
+    file = path.join(OUT, `${name}--${MODEL}--${n}.${img.mimeType?.includes("jpeg") ? "jpg" : "png"}`);
+  }
   await writeFile(file, Buffer.from(img.data, "base64"));
+  // Game pictures are kept small: 640 px is plenty for the card and the screen.
+  if (outFile) { try { execFileSync("sips", ["-Z", "640", "-s", "format", "png", file, "--out", file], { stdio: "ignore" }); } catch {} }
   console.log(`${name}: ${secs}s → ${path.relative(process.cwd(), file)}`);
 }
 
@@ -102,6 +130,12 @@ if (what === "character") {
   const jobs = Object.entries(PLANTS).filter(([k]) => !only.length || only.includes(k));
   // A few at a time, to stay inside the rate limit.
   for (let i = 0; i < jobs.length; i += 3) await Promise.all(jobs.slice(i, i + 3).map(([k, p]) => generate(`grow-${k}`, p, "21:9")));
+} else if (what === "hands") {
+  const dir = path.join(ROOT, "app/gestures");
+  await mkdir(dir, { recursive: true });
+  const jobs = Object.entries(HANDS).filter(([k]) => !only.length || only.includes(k));
+  for (let i = 0; i < jobs.length; i += 3) await Promise.all(jobs.slice(i, i + 3).map(([k, p]) => generate(`hand-${k}`, p, "1:1", path.join(dir, `${k}.png`))));
+  console.log("Done. Hard-refresh the app and press G to see them on the card.");
 } else {
-  console.log("Usage: node tools/gemini-art.mjs character | plants [species…]");
+  console.log("Usage: node tools/gemini-art.mjs character | plants [species…] | hands [gesture…]");
 }

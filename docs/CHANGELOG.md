@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.4.0 — 2026-12-18
+
+Show mode is now the default (`?classic` for the old single-player game).
+
+- **ITP helpers** (`app/helpers.js`, `app/characters/`): 18 named classmates drawn from Sammy's Visual Language card, with the real SVG head art (back views for four of them) and coloured clothes. A few at a time come in through a new garden gate, wander, pick ripe fruit, pull weeds and dead plants, water plants with cans in dry spells, and chase bugs. Arms swing opposite to the legs; trips that go mostly into or out of the screen take a diagonal detour, so helpers always face the way they walk. Umbrellas in rain; a picnic every few minutes; a yellow slip and slide after a long, heavy rain. A wave-like fan gesture sends a gust that knocks them over.
+- **Your character**: when a visitor starts, their skin tone (made vibrant), hat or hair, top and bottom colours are read from the camera and turned into a helper-style badge ("you"). Anything they plant says "Planted by you" on its card.
+- **Creatures**: birds, bees, ladybugs, butterflies (they fly in from the sides and leave in rain), squirrels and ants. Pests eat plants; a chop brings out a slipper that sends them running instead of cutting. Birds drop seeds of wild plants.
+- **More plants and families**: basil and lavender (mint family) and onion (onion family) can be sown, so there are 10 seed cards (keys 1–0). Wild raspberry and golden cherry tomato come from bird seeds; aloe vera (succulents) arrives as a helper's gift. Real photos and facts for all six (`tools/fetch-plants.mjs` now only fetches missing plants).
+- **Family beds**: same-family crops growing close together become a tinted bed with a wooden sign (Nightshades, Roses, Mints, Onions…). The first bed of each family shows a family fact.
+- **New plant card**: photo header with family chip, a life-stage track (seed → ripe), a coloured status line, sun and rain clocks side by side, a "Did you know?" box, relatives in the garden and the bed it's in, who planted it, and one gesture hint. A bug warning that never appeared now shows.
+- **Weather with chance**: praying for rain works about two times in three (better after a miss); the sun sometimes comes out by itself for a while.
+- **Gestures**: pointer then fist closes the plant card; T shows the time-out card and a fist closes it; while it's open, holding up 1–4 fingers turns its pages (how to play, garden stats, plants, helpers). Pointing reaches the bottom of the screen. Pointing down is no longer read as a pinch. Drawn hand pictures for rain (praying) and sun (rays).
+- **Sound** (`app/sound.js`, Web Audio, no files): breeze, leaves, crickets, rain, bird calls, gentle music and a sound for each gesture and event. `V` mutes; `?mute`, `?music=off`.
+- **Garden scenery**: a post-and-rail fence with a swinging gate, and trees in the fields.
+- **Easier clearing**: dead plants crumble away on their own, and one chop clears every dead plant nearby.
+- **Saved to disk**: `npm run dev` now runs `tools/serve.mjs`, which saves the garden to `saves/` (with hourly backups) so it survives a restart. The browser save is still kept.
+- Admin: Space/Esc pause; Shift+R clears the garden.
+
 ## 1.3.0 — 2026-12-17
 
 - **Gesture rework** (`app/gestures.js`): each hand is read as one pose — open, fist, pinch, OK, point or unclear — from the bend of each finger in 3D (handPose `keypoints3D`) instead of flat 2D ratios. A pose must hold briefly to count, and short "unclear" spells (a blurred hand) don't end it.

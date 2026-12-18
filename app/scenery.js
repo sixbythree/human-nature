@@ -19,9 +19,79 @@ function ridge(ctx, W, hy, H, shift, height, a, b, phase, color, step = 10) {
   ctx.fill();
 }
 
-function meadow(ctx, { W, H, hy, camX, rain }) {
+// A round-topped tree in the garden's style: a trunk and a few overlapping leafy blobs,
+// ink-outlined. `far` trees are paler and drawn without outlines (they're in the haze).
+function tree(ctx, x, base, h, seed, { leaf, trunk, far, sway }) {
+  const r = h * 0.34;
+  const ink = "#26301f";
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.lineWidth = Math.max(1, h * 0.035);
+  ctx.strokeStyle = ink;
+  // Trunk.
+  ctx.beginPath();
+  ctx.moveTo(x - h * 0.05, base);
+  ctx.lineTo(x - h * 0.035, base - h * 0.5);
+  ctx.lineTo(x + h * 0.035, base - h * 0.5);
+  ctx.lineTo(x + h * 0.05, base);
+  ctx.closePath();
+  ctx.fillStyle = trunk;
+  ctx.fill();
+  if (!far) ctx.stroke();
+  // Canopy: three or four blobs, slightly different per tree.
+  const cy = base - h * 0.62;
+  const blobs = [[0, -0.35, 1], [-0.55, 0.05, 0.75], [0.55, 0.05, 0.78], [0.05, 0.2, 0.85]];
+  ctx.fillStyle = leaf;
+  ctx.beginPath();
+  for (const [bx, by, br] of blobs) {
+    const k = 0.85 + 0.25 * Math.abs(Math.sin(seed * 3.1 + bx * 5));
+    const px = x + bx * r + sway * by * r * 0.15;
+    ctx.moveTo(px + r * br * k, cy + by * r);
+    ctx.arc(px, cy + by * r, r * br * k, 0, Math.PI * 2);
+  }
+  ctx.fill();
+  if (!far) ctx.stroke();
+  // Cover the inner outlines so the canopy reads as one shape.
+  if (!far) {
+    ctx.beginPath();
+    for (const [bx, by, br] of blobs) {
+      const k = 0.85 + 0.25 * Math.abs(Math.sin(seed * 3.1 + bx * 5));
+      const px = x + bx * r + sway * by * r * 0.15;
+      ctx.moveTo(px + r * br * k - ctx.lineWidth, cy + by * r);
+      ctx.arc(px, cy + by * r, r * br * k - ctx.lineWidth, 0, Math.PI * 2);
+    }
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// A row of trees along a ridge, scrolling with it. Gaps come from a fixed pattern, so the
+// same trees are always in the same places.
+function treeRow(ctx, { W, H, hy, camX, rain, time }, opts) {
+  const { shift, spacing, size, height, a, b, phase, far, skip } = opts;
+  const off = camX * shift * W;
+  const n0 = Math.floor(off / spacing) - 2;
+  for (let i = n0; i < n0 + W / spacing + 4; i++) {
+    const r = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
+    if (r < skip) continue;
+    const x = i * spacing - off + (r - 0.5) * spacing * 0.6;
+    if (x < -spacing || x > W + spacing) continue;
+    // Stand on the ridge line at that point.
+    const wx = x / W + camX * shift;
+    const base = hy - H * height * (1 + wave(wx, a, b, phase)) + H * 0.006;
+    const h = H * size * (0.75 + 0.5 * r);
+    const leaf = mix(far ? "#93ab84" : ["#5f8f4a", "#4f7f45", "#6c9a4e"][i & 1 ? 1 : (i % 3 === 0 ? 2 : 0)], "#66766a", rain * 0.5);
+    const trunk = mix(far ? "#9a8f78" : "#7a5a3c", "#5f6460", rain * 0.4);
+    tree(ctx, x, base, h, i, { leaf, trunk, far, sway: Math.sin(time * 1.2 + i) * (0.3 + rain) });
+  }
+}
+
+function meadow(ctx, env) {
+  const { W, H, hy, camX, rain } = env;
   ridge(ctx, W, hy, H, camX * 0.2, 0.035, 5, 13, 0, mix("#a7b8a2", "#6f7d72", rain * 0.5));
+  treeRow(ctx, env, { shift: 0.2, spacing: W * 0.11, size: 0.045, height: 0.035, a: 5, b: 13, phase: 0, far: true, skip: 0.45 });
   ridge(ctx, W, hy, H, camX * 0.44, 0.05, 8, 13, 1, mix("#8aa37a", "#6f7d72", rain * 0.5));
+  treeRow(ctx, env, { shift: 0.44, spacing: W * 0.16, size: 0.085, height: 0.05, a: 8, b: 13, phase: 1, far: false, skip: 0.5 });
 }
 
 function seaside(ctx, { W, H, hy, camX, rain, time, sun }) {

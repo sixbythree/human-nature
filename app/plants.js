@@ -45,6 +45,45 @@ export const SPECIES = {
     flower: "#f6a623", fruit: { ripe: "#e9781f", unripe: "#7ea64a", shape: "pumpkin", size: 0.24, count: 1 },
     about: "A vine that runs along the ground with wide leaves. It drinks a lot of water to grow one big fruit.",
   },
+  // Herbs and an allium: three more plant families to learn.
+  basil: {
+    name: "Basil", latin: "Ocimum basilicum", kind: "crop", habit: "bush",
+    height: 0.45, rate: 1 / 50, leaves: 12, leaf: "round", leafColor: "#3f9a3a",
+    flower: "#f4efe6", fruit: { ripe: "#2f8a32", unripe: "#9fcf74", shape: "oval", size: 0.06, count: 5 },
+    about: "A leafy herb in the mint family. Rub a leaf and it smells sweet and peppery. Pinch the tips and it grows bushier.",
+  },
+  lavender: {
+    name: "Lavender", latin: "Lavandula angustifolia", kind: "crop", habit: "bush", thrifty: true,
+    height: 0.6, rate: 1 / 65, leaves: 9, leaf: "long", leafColor: "#8aa58c",
+    flower: "#b49ae0", fruit: { ripe: "#7653c2", unripe: "#c4b6e4", shape: "long", size: 0.07, count: 6 },
+    about: "A mint-family shrub from dry Mediterranean hills. It needs little water, and bees crowd its purple spikes.",
+  },
+  onion: {
+    name: "Onion", latin: "Allium cepa", kind: "crop", habit: "grass",
+    height: 0.5, rate: 1 / 60, leaves: 6, leaf: "blade", leafColor: "#5f9a4a",
+    flower: "#f3f1ea", fruit: { ripe: "#c9873a", unripe: "#e9e3c6", shape: "bulb", size: 0.16, count: 1 },
+    about: "Hollow green leaves above, a bulb swelling in the soil below. The bulb is the plant's food store for next year.",
+  },
+  // Wild plants: you can't choose these seeds. Birds drop them now and then.
+  raspberry: {
+    name: "Raspberry", latin: "Rubus idaeus", kind: "crop", wild: true, habit: "bush",
+    height: 0.65, rate: 1 / 75, leaves: 9, leaf: "toothed", leafColor: "#477a3e",
+    flower: "#f7f1ea", fruit: { ripe: "#c8243f", unripe: "#e9d9a6", shape: "berry", size: 0.055, count: 10 },
+    about: "A bramble that birds love. They eat the berries and drop the seeds far away, which is how raspberries spread.",
+  },
+  goldcherry: {
+    name: "Golden cherry tomato", latin: "Solanum lycopersicum var. cerasiforme", kind: "crop", wild: true, habit: "upright",
+    height: 0.85, rate: 1 / 60, leaves: 7, leaf: "round", leafColor: "#4f8a3c",
+    flower: "#f2cf3f", fruit: { ripe: "#f5b324", unripe: "#a9c95e", shape: "round", size: 0.06, count: 9 },
+    about: "A small, sweet tomato close to the wild ones. Birds peck the fruit and carry its seeds to new gardens.",
+  },
+  // A new plant group, succulents: a helper brings one as a gift.
+  aloe: {
+    name: "Aloe vera", latin: "Aloe barbadensis miller", kind: "crop", wild: true, gift: true, thrifty: true, habit: "rosette",
+    height: 0.5, rate: 1 / 65, leaves: 9, leaf: "spiky", leafColor: "#7fa88a",
+    flower: "#f08a3a", fruit: { ripe: "#f08a3a", unripe: "#c9d59a", shape: "long", size: 0.1, count: 3 },
+    about: "A succulent: its thick leaves store water, so it needs far less rain than the other plants. The gel inside soothes burns.",
+  },
   dandelion: {
     name: "Dandelion", latin: "Taraxacum officinale", kind: "weed", habit: "rosette",
     height: 0.32, rate: 1 / 30, leaves: 7, leaf: "toothed", leafColor: "#5d8f35",
@@ -71,7 +110,19 @@ export const SPECIES = {
   },
 };
 
-export const CROPS = Object.keys(SPECIES).filter((k) => SPECIES[k].kind === "crop");
+export const CROPS = Object.keys(SPECIES).filter((k) => SPECIES[k].kind === "crop" && !SPECIES[k].wild);
+export const WILD = Object.keys(SPECIES).filter((k) => SPECIES[k].wild && !SPECIES[k].gift);
+export const GIFTS = Object.keys(SPECIES).filter((k) => SPECIES[k].gift);
+
+// Plant families: plants in a family are related and share traits.
+export const FAMILIES = {
+  tomato: "Nightshade family", pepper: "Nightshade family", eggplant: "Nightshade family", goldcherry: "Nightshade family",
+  blueberry: "Heath family", strawberry: "Rose family", raspberry: "Rose family",
+  sunflower: "Daisy family", dandelion: "Daisy family", thistle: "Daisy family",
+  pumpkin: "Gourd family", crabgrass: "Grass family", bindweed: "Morning glory family",
+  aloe: "Aloe family (succulents)",
+  basil: "Mint family", lavender: "Mint family", onion: "Onion family",
+};
 export const WEEDS = Object.keys(SPECIES).filter((k) => SPECIES[k].kind === "weed");
 
 // Numbers that set the pace of the field.
@@ -143,8 +194,9 @@ export function stepPlant(p, dt, env) {
   const sp = SPECIES[p.species];
   if (p.cut) return null;
 
-  const dryMul = env.dryMul ?? 1;
-  const growMul = env.growMul ?? 1;
+  // Overheating dries plants out much faster; drowning stops them growing.
+  const dryMul = (env.dryMul ?? 1) * (1 + 2.5 * (env.scorch || 0)) * (sp.thrifty ? 0.4 : 1);
+  const growMul = (env.growMul ?? 1) * (1 - 0.9 * (env.drown || 0));
   p.water -= dt * (RULES.dryRate + RULES.sunDryRate * env.sun) * dryMul;
   p.water += dt * RULES.rainRate * env.rain;
   p.water = Math.min(1, Math.max(0, p.water));
@@ -418,9 +470,15 @@ export function drawPlant(ctx, plant, bx, by, unit, env) {
   ctx.save();
   ctx.translate(bx, by);
   if (p.cut) {
-    const k = Math.min(1, p.cut.t / 0.9);
-    ctx.rotate(p.cut.dir * k * k * 1.45);
-    ctx.globalAlpha = 1 - Math.max(0, (p.cut.t - 0.7) / 0.6);
+    const k = Math.max(0, Math.min(1, p.cut.t / 0.9));
+    if (p.cut.crumble) {
+      // Crumbling into the soil: it sinks and fades.
+      ctx.scale(1 + k * 0.2, Math.max(0.02, 1 - k));
+      ctx.globalAlpha = Math.max(0, 1 - k * 0.9);
+    } else {
+      ctx.rotate(p.cut.dir * k * k * 1.45);
+      ctx.globalAlpha = Math.max(0, 1 - Math.max(0, (p.cut.t - 0.7) / 0.6));
+    }
   }
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
@@ -462,6 +520,34 @@ export function drawPlant(ctx, plant, bx, by, unit, env) {
     for (let i = 0; i < n; i++) {
       const a = -Math.PI / 2 + (i / (n - 1) - 0.5) * 1.6 + sway + dry * droopDir * 0.5;
       drawLeaf(ctx, (i - n / 2) * unit * 0.012, 0, a, unit * sp.height * grow * (0.6 + 0.4 * Math.sin(i * 2.1 + p.seed) ** 2), unit * 0.03, "blade", leafColor);
+    }
+    if (sp.fruit.shape === "bulb") {
+      // An onion: a bulb swelling at the soil line, and one stalk with a round white flower head.
+      const r = unit * sp.fruit.size * (0.3 + 0.7 * grow) * (p.barren ? 0.55 : 0.7 + 0.3 * fruitT);
+      ctx.fillStyle = p.dead ? DEAD : mix(sp.fruit.unripe, sp.fruit.ripe, p.barren ? 0.2 : fruitT);
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.25);
+      ctx.bezierCurveTo(r * 0.9, -r * 0.9, r * 0.75, 0, 0, r * 0.05);
+      ctx.bezierCurveTo(-r * 0.75, 0, -r * 0.9, -r * 0.9, 0, -r * 1.25);
+      ctx.fill();
+      ctx.stroke();
+      if (flowerUp && !p.barren && fruitT < 0.6) {
+        const len = unit * sp.height * 1.1;
+        const tx = Math.sin(sway) * len * 0.3;
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.quadraticCurveTo(tx * 0.3, -len * 0.6, tx, -len);
+        ctx.strokeStyle = mix("#5d7d3c", STRAW, dry);
+        ctx.stroke();
+        ctx.strokeStyle = INK;
+        ctx.beginPath();
+        ctx.arc(tx, -len, unit * 0.045 * Math.min(1, (g - 0.7) / 0.2), 0, Math.PI * 2);
+        ctx.fillStyle = sp.flower;
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
     }
     if (g > 0.8) {
       for (let i = 0; i < 3; i++) {

@@ -7,7 +7,7 @@
 // descriptions from Wikipedia's summary API. Writes app/plant-info.js and app/plant-photos/.
 
 import { writeFile, mkdir } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -74,6 +74,36 @@ const NOTES = {
     knownFor: "A morning-glory relative whose seeds can stay alive in soil for decades. It twines counterclockwise around anything nearby.",
     uses: "Mostly a problem plant, but its flowers feed bees and moths.",
   },
+  raspberry: {
+    latin: "Rubus idaeus", wiki: "Rubus idaeus",
+    knownFor: "A raspberry isn't one berry: it's a cluster of tiny fruits called drupelets, each with its own seed. It comes away hollow because it leaves its core on the plant.",
+    uses: "Fruit, fresh and in jam. The leaves have long been brewed as a tea.",
+  },
+  goldcherry: {
+    latin: "Solanum lycopersicum var. cerasiforme", wiki: "Cherry tomato", inat: "Solanum lycopersicum cerasiforme",
+    knownFor: "Cherry tomatoes are the closest living relatives of the wild tomatoes the first farmers picked in South America.",
+    uses: "Eaten raw as a snack, in salads, or roasted whole.",
+  },
+  aloe: {
+    latin: "Aloe vera", wiki: "Aloe vera",
+    knownFor: "A succulent: its thick leaves store water so it can go weeks without rain. It's grown so widely that no one is sure where it first grew wild.",
+    uses: "The clear gel inside the leaves is used to soothe sunburn and in skin creams and drinks.",
+  },
+  basil: {
+    latin: "Ocimum basilicum", wiki: "Basil",
+    knownFor: "A mint-family herb: look for the square stem and leaves in opposite pairs that all mints share. Its smell comes from oils stored in tiny glands on the leaves.",
+    uses: "The leaves flavour pesto, Thai and Italian food, and it's often planted beside tomatoes.",
+  },
+  lavender: {
+    latin: "Lavandula angustifolia", wiki: "Lavandula angustifolia",
+    knownFor: "Another mint-family plant, from the dry hills of the Mediterranean. Its name may come from the Latin lavare, 'to wash', since Romans scented their baths with it.",
+    uses: "Perfume, soap, tea and honey. Bees and butterflies love its flowers.",
+  },
+  onion: {
+    latin: "Allium cepa", wiki: "Onion",
+    knownFor: "The bulb is made of layers of swollen leaf bases. Cutting it breaks cells that release a gas that makes your eyes water.",
+    uses: "Cooked in food almost everywhere on Earth. Its relatives include garlic, leeks and chives.",
+  },
 };
 
 async function json(url) {
@@ -88,12 +118,22 @@ async function download(url, file) {
   await writeFile(file, Buffer.from(await r.arrayBuffer()));
 }
 
+// By default only plants missing from app/plant-info.js are fetched; pass --all to refetch everything.
+const ALL = process.argv.includes("--all");
+let have = {};
+if (!ALL) {
+  try { have = (await import(pathToFileURL(OUT_JS).href)).PLANT_INFO || {}; } catch { have = {}; }
+}
+
 await mkdir(PHOTO_DIR, { recursive: true });
 const info = {};
 for (const [id, n] of Object.entries(NOTES)) {
+  if (have[id]) { info[id] = have[id]; continue; }
   process.stdout.write(`${id}… `);
-  const found = await json(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(n.latin.replace("× ", ""))}&per_page=5`);
-  const taxon = found.results.find((t) => t.name.replace("× ", "").toLowerCase() === n.latin.replace("× ", "").toLowerCase()) || found.results[0];
+  const q = n.inat || n.latin.replace("× ", "");
+  const found = await json(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(q)}&per_page=5`);
+  const taxon = found.results.find((t) => t.name.replace("× ", "").toLowerCase() === q.toLowerCase()) || found.results[0];
+  if (!taxon) { console.warn(`no iNaturalist match for ${id}, skipped`); continue; }
   const full = (await json(`https://api.inaturalist.org/v1/taxa/${taxon.id}`)).results[0];
   const photos = [];
   for (const tp of full.taxon_photos || []) {

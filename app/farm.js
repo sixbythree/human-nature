@@ -13,6 +13,9 @@ export const PRICES = {
   eggplant: 6,
   sunflower: 9,
   pumpkin: 16,
+  basil: 2,
+  lavender: 5,
+  onion: 3,
 };
 
 // Singular and plural names for each crop's fruit.
@@ -24,6 +27,12 @@ export const FRUIT_NAMES = {
   strawberry: ["strawberry", "strawberries"],
   sunflower: ["sunflower head", "sunflower heads"],
   pumpkin: ["pumpkin", "pumpkins"],
+  raspberry: ["raspberry", "raspberries"],
+  goldcherry: ["golden cherry tomato", "golden cherry tomatoes"],
+  aloe: ["aloe leaf", "aloe leaves"],
+  basil: ["bunch of basil", "bunches of basil"],
+  lavender: ["lavender sprig", "lavender sprigs"],
+  onion: ["onion", "onions"],
 };
 
 // Farm locations. dry and grow multiply how fast plants dry out and grow there.
@@ -40,7 +49,7 @@ export function newProfile() {
   return {
     version: 2,
     coins: 0,
-    seeds: { tomato: 3, strawberry: 3, sunflower: 2, pepper: 2, eggplant: 1, blueberry: 1, pumpkin: 1 },
+    seeds: { tomato: 3, strawberry: 3, sunflower: 2, pepper: 2, eggplant: 1, blueberry: 1, pumpkin: 1, basil: 2, lavender: 1, onion: 2 },
     fruit: Object.fromEntries(CROPS.map((c) => [c, 0])),
     owned: ["meadow"],
     current: "meadow",
@@ -55,7 +64,8 @@ export function newProfile() {
 export function normalize(p) {
   const base = newProfile();
   const out = { ...base, ...(p || {}) };
-  out.seeds = { ...Object.fromEntries(CROPS.map((c) => [c, 0])), ...(p?.seeds || base.seeds) };
+  // A crop the save has never heard of (added since) starts with the new-player handful.
+  out.seeds = { ...Object.fromEntries(CROPS.map((c) => [c, 0])), ...base.seeds, ...(p?.seeds || {}) };
   out.fruit = { ...base.fruit, ...(p?.fruit || {}) };
   for (const c of CROPS) {
     out.seeds[c] = Math.max(0, Math.floor(Number(out.seeds[c]) || 0));
@@ -71,7 +81,7 @@ export function normalize(p) {
 }
 
 // Only what's needed to rebuild a plant, rounded, so saves stay small.
-const PLANT_KEYS = ["id", "species", "x", "z", "growth", "water", "fruit", "barren", "spent", "harvests", "dryTime", "thirstTime", "dead", "seed", "flip", "spreadTimer", "announced"];
+const PLANT_KEYS = ["id", "species", "x", "z", "growth", "water", "fruit", "barren", "spent", "harvests", "dryTime", "thirstTime", "dead", "seed", "flip", "spreadTimer", "announced", "by"];
 export function packPlants(plants) {
   return plants
     .filter((p) => !p.cut && SPECIES[p.species])
@@ -98,8 +108,8 @@ export function unpackPlants(list) {
 
 // ---------- browser storage ----------
 
-// The Winter Show (?show) keeps its collective garden apart from everyday saves.
-const SHOW_MODE = new URLSearchParams(location.search).has("show");
+// The Winter Show (the default; ?classic is the old game) keeps its collective garden apart from everyday saves.
+const SHOW_MODE = !new URLSearchParams(location.search).has("classic");
 const LOCAL_KEY = SHOW_MODE ? "human-nature-show-garden-v1" : "human-nature-profile-v2";
 const OLD_KEY = "human-nature-field-v1";
 

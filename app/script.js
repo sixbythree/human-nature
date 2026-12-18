@@ -1,4 +1,4 @@
-import { SPECIES, CROPS, WEEDS, RULES, createPlant, syncNextId, stepPlant, drawPlant, describe, isBad, isRipe, harvest, mix, rgba } from "./plants.js";
+import { SPECIES, CROPS, WEEDS, WILD, GIFTS, FAMILIES, RULES, createPlant, syncNextId, stepPlant, drawPlant, describe, isBad, isRipe, harvest, mix, rgba } from "./plants.js";
 import { createGestures, HAND_BONES, PALM } from "./gestures.js";
 import { PRICES, FRUIT_NAMES, LOCATIONS, locationById, newProfile, packPlants, unpackPlants, loadLocal, saveLocal, cloud, loadCloud, saveCloud } from "./farm.js";
 import { sceneFor } from "./scenery.js";
@@ -6,6 +6,15 @@ import { normalize } from "./farm.js";
 import { PLANT_INFO } from "./plant-info.js";
 import * as show from "./show.js";
 import { createCharacter } from "./character.js";
+import { drawPicture, startCard, stopCard, ICONS } from "./hand-art.js";
+import { createCreatures } from "./creatures.js";
+import { createHelpers, FACES, ROSTER } from "./helpers.js";
+import { createSound } from "./sound.js";
+
+// Sound: garden ambience, birds, music and gesture sounds. Browsers allow sound only after a
+// click or key press, so it starts on the first one. V mutes.
+const sound = createSound();
+for (const ev of ["pointerdown", "keydown", "touchstart"]) window.addEventListener(ev, () => sound.start(), { passive: true });
 const SHOW = show.SHOW;
 
 const canvas = document.getElementById("field");
@@ -125,9 +134,28 @@ function save() {
   storeFarm();
   profile.savedAt = Date.now();
   saveLocal(profile);
+  saveToDisk();
   if (SHOW) show.saveGarden(profile);
   cloudDirty = true;
 }
+
+// Running from this computer (npm run dev): the garden is also kept in a file (saves/), so it
+// survives a restart, a cleared browser, another browser or another port. Online (GitHub
+// Pages) there's no such server and this quietly does nothing.
+const LOCAL_SERVER = ["localhost", "127.0.0.1"].includes(location.hostname);
+const DISK_URL = `/api/garden?mode=${SHOW ? "show" : "classic"}`;
+let diskSavedAt = 0;
+let diskOff = !LOCAL_SERVER;
+let diskChecked = false;   // don't write until the copy on disk has been read (or it'd be overwritten)
+function saveToDisk(force) {
+  if (diskOff || !diskChecked || (!force && performance.now() - diskSavedAt < 10000)) return;
+  diskSavedAt = performance.now();
+  fetch(DISK_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(profile), keepalive: true })
+    .then((r) => { if (r.status === 404 || r.status === 405) diskOff = true; })   // an old server without saving
+    .catch(() => {});
+}
+// Closing the tab or quitting: one last save.
+window.addEventListener("pagehide", () => { storeFarm(); profile.savedAt = Date.now(); saveLocal(profile); saveToDisk(true); });
 
 async function flushCloud() {
   if (!user || !cloudDirty) return;
@@ -144,6 +172,20 @@ async function flushCloud() {
 }
 
 openFarm(profile.current);
+// The copy on disk: if it's newer than this browser's (a restart, a cleared browser), use it.
+if (LOCAL_SERVER) {
+  fetch(DISK_URL, { cache: "no-store" })
+    .then((r) => { if (r.status === 405) diskOff = true; return r.ok ? r.json() : null; })
+    .then((p) => {
+      diskChecked = true;
+      if (!p || (p.savedAt || 0) <= (profile.savedAt || 0)) return;
+      profile = normalize(p);
+      openFarm(profile.current);
+      renderInventory();
+      console.log("garden restored from saves/ on this computer");
+    })
+    .catch(() => { diskChecked = true; });
+}
 // The show's collective garden: if the cloud copy is newer (a crash, another computer), use it.
 if (SHOW) {
   show.restoreGarden(profile.savedAt).then((p) => {
@@ -289,19 +331,37 @@ function sowAt(sx, sy) {
   if (field.plants.some((p) => !p.cut && Math.abs(p.x - x) < 0.035 && Math.abs(p.z - z) < 0.05)) return;
   const kind = takeSeed();
   if (!kind) return;
-  field.seeds.push({ x, z, t: 0, dur: 0.45 + Math.random() * 0.2, fromX: sx + (Math.random() - 0.5) * 10, fromY: sy, arc: 0, species: kind });
+  field.seeds.push({ x, z, t: 0, dur: 0.45 + Math.random() * 0.2, fromX: sx + (Math.random() - 0.5) * 10, fromY: sy, arc: 0, species: kind, by: visitor ? { look: visitor.look, shirt: visitor.shirt, pants: visitor.pants, at: visitor.at } : undefined });
+  sound.play("sow");
+  tally.sown++;
 }
 
 // A chop only cuts the plant you selected by pinching it.
-function chop() {
-  const p = infoPlant;
-  if (!p || p.cut) { toast("Pinch a plant first to choose what to cut."); return; }
+// The open hand closes a card at once, and raising a flat hand to chop shows an open hand,
+// so a chop still cuts the plant you selected if its card closed in the last few seconds.
+const CHOP_AFTER_CLOSE = 4;
+let lastSelected = null;
+let lastSelectedAt = -99;
+function chop(sx) {
+  const recent = lastSelected && !lastSelected.cut && performance.now() / 1000 - lastSelectedAt < CHOP_AFTER_CLOSE;
+  const p = infoPlant || (recent ? lastSelected : null);
+  // A bug near the chop (or on the selected plant) gets a slipper instead: no plant is cut.
+  sound.play("chop");
+  if (creatures.shoo(sx, p)) return;
+  if (!p || p.cut) { toast("Point at a plant first to choose what to cut."); return; }
   const sp = SPECIES[p.species];
   effects.push({ type: "slash", x: plantScreen(p).x, t: 0 });
   p.cut = { t: 0, dir: Math.random() < 0.5 ? -1 : 1 };
+  sound.play("cut");
+  tally.cut++;
   show.cut(p.species);
   hideInfo();
-  if (p.dead) toast(`You cleared a dead ${sp.name.toLowerCase()}.`, "good");
+  if (p.dead) {
+    // One chop clears every dead plant around it.
+    const more = field.plants.filter((q) => q !== p && q.dead && !q.cut && Math.abs(q.x - p.x) < 0.4 && Math.abs(q.z - p.z) < 0.3);
+    for (const q of more) q.cut = { t: -Math.random() * 0.3, dir: Math.random() < 0.5 ? -1 : 1 };
+    toast(more.length ? `You cleared ${more.length + 1} dead plants.` : `You cleared a dead ${sp.name.toLowerCase()}.`, "good");
+  }
   else if (sp.kind === "weed") toast(`You cut down ${a(sp.name.toLowerCase())}. Good.`, "good");
   else if (p.barren) toast(`You cut down ${a(sp.name.toLowerCase())} that never fruited. Good.`, "good");
   else if (p.spent) toast(`You cleared ${a(sp.name.toLowerCase())} that had given all its fruit. Good.`, "good");
@@ -309,68 +369,210 @@ function chop() {
 }
 
 function showInfo(p) {
+  if (p !== infoPlant) sound.play("select");
   infoPlant = p;
+  lastSelected = p;
+  lastSelectedAt = performance.now() / 1000;
   renderInfo();
   $("info").hidden = false;
 }
 
 function hideInfo() {
+  if (infoPlant) { lastSelected = infoPlant; lastSelectedAt = performance.now() / 1000; sound.play("close"); }
   infoPlant = null;
   $("info").hidden = true;
 }
 
+// The life stages shown along the top of the card, and which one a plant is in.
+const CROP_STAGES = ["Seed", "Sprout", "Flower", "Fruit", "Ripe"];
+const WEED_STAGES = ["Seed", "Sprout", "Grown", "Spreading"];
+function stageOf(p) {
+  const sp = SPECIES[p.species];
+  if (sp.kind === "weed") return p.growth < 0.08 ? 0 : p.growth < 0.7 ? 1 : p.growth < 1 ? 2 : 3;
+  if (p.growth < 0.08) return 0;
+  if (p.growth < 0.7) return 1;
+  if (p.growth < 1) return 2;
+  return isRipe(p) ? 4 : 3;
+}
+
+function setText(id, text) {
+  const el = $(id);
+  if (el.textContent !== text) el.textContent = text;
+  return el;
+}
+
 function renderInfo() {
   if (!infoPlant) return;
-  const d = describe(infoPlant);
-  $("info-name").textContent = d.name;
-  $("info-latin").textContent = d.latin;
-  $("info-about").textContent = d.about;
-  const real = PLANT_INFO[infoPlant.species];
-  const photo = real?.photos[infoPlant.id % real.photos.length];
+  const p = infoPlant;
+  const sp = SPECIES[p.species];
+  const d = describe(p);
+  const fam = FAMILIES[p.species];
+  const style = BED_STYLE[fam];
+  const card = $("info");
+
+  // Header: photo, what it is, its family.
+  setText("info-name", d.name);
+  setText("info-latin", d.latin);
+  setText("info-kind", d.kind === "weed" ? "Weed" : sp.gift ? "Gift" : sp.wild ? "Wild" : "Crop");
+  const famEl = setText("info-family", style ? style.short : fam ? fam.replace(/ family.*/, "") : "");
+  famEl.style.setProperty("--tint", style ? style.tint : "#7a8a6a");
+  famEl.hidden = !fam;
+  card.dataset.bad = d.bad ? "true" : "false";
+  card.dataset.kind = d.kind;
+
+  const real = PLANT_INFO[p.species];
+  const photo = real?.photos[p.id % real.photos.length];
   $("info-photo").hidden = !photo;
-  if (photo) {
+  if (photo && $("info-img").getAttribute("src") !== photo.src) {
     $("info-img").src = photo.src;
     $("info-img").alt = `A real ${d.name.toLowerCase()} plant`;
-    $("info-credit").textContent = `${photo.credit.replace(/, uploaded by .*/, "")} · iNaturalist`;
   }
-  $("info-known").textContent = real ? real.knownFor : "";
-  $("info-status").textContent = `${d.status} ${d.water}`.trim();
-  $("info").dataset.bad = d.bad ? "true" : "false";
-  $("info-kind").textContent = d.kind === "weed" ? "Weed" : d.bad ? "Cut it down" : "Crop";
+  setText("info-credit", photo ? `Photo: ${photo.credit.replace(/, uploaded by .*/, "").replace(/^\(c\) /, "")} · iNaturalist` : "");
+
+  // Where it is in its life, then what's happening right now.
+  const stages = d.kind === "weed" ? WEED_STAGES : CROP_STAGES;
+  const now = stageOf(p);
+  const over = p.dead ? "dead" : p.barren ? "barren" : p.spent ? "spent" : "";
+  const key = `${p.species}|${now}|${over}`;
+  const list = $("info-stages");
+  if (list.dataset.key !== key) {
+    list.dataset.key = key;
+    list.dataset.over = over;
+    list.innerHTML = stages.map((label, i) => `<li data-at="${i < now ? "done" : i === now ? "now" : "todo"}"><i></i><span>${label}</span></li>`).join("");
+  }
+  const bug = creatures.pests.find((x) => x.plant === p);
+  const status = bug ? `A ${bug.kind} is eating it! Karate chop to shoo it.` : d.kind === "weed" ? d.status : `${d.status} ${d.water}`.trim();
+  setText("info-status", status).dataset.tone = bug || d.bad ? "bad" : isRipe(p) ? "good" : "";
+  renderClocks(p);
+
+  // What to learn: what it is, one surprising fact, and its relatives in this garden.
+  setText("info-about", d.about);
+  setText("info-known", real ? real.knownFor : "");
+  $("info-known-box").hidden = !real?.knownFor;
+  const kin = Object.keys(SPECIES).filter((k) => k !== p.species && FAMILIES[k] === fam).map((k) => SPECIES[k].name);
+  const bed = beds.find((b) => b.family === fam && p.x >= b.x0 && p.x <= b.x1 && p.z >= b.z0 && p.z <= b.z1);
+  let rel = "";
+  if (fam) {
+    rel = `<strong>${fam.replace(" (succulents)", "")}</strong>`;
+    if (kin.length) rel += ` · relatives here: ${kin.join(", ")}`;
+    if (bed) rel += `. Growing in a ${bed.short.toLowerCase()} bed with ${bed.count - 1} other${bed.count === 2 ? "" : "s"}.`;
+    else if (sp.kind === "crop" && style) rel += ". Plant relatives close by to start a bed.";
+  }
+  const relEl = $("info-relatives");
+  if (relEl.innerHTML !== rel) relEl.innerHTML = rel;
+  relEl.hidden = !rel;
+
+  // Who planted it.
+  const by = p.by;
+  $("info-by").hidden = !by;
+  if (by) {
+    const pic = $("info-by-pic");
+    pic.hidden = !!by.bird;
+    const who = by.bird ? "bird" : by.name ? `n-${by.name}` : `${by.at}`;
+    if (!by.bird && pic.dataset.for !== who) helpers.portrait(pic, by.look, by.shirt, by.pants);
+    pic.dataset.for = who;
+    setText("info-by-text", by.bird ? "Brought by a bird" : by.name ? `Planted by ${by.name}` : visitor && by.at === visitor.at ? "Planted by you" : "Planted by a visitor");
+  }
+
+  // One thing you can do, then how to close.
   const keys = document.body.dataset.mode !== "camera";
-  $("info-hint").textContent = keys ? "Press C to cut it down. Click again to close." : "Karate chop to cut it down. Pinch again to close.";
-  if (isRipe(infoPlant)) $("info-hint").textContent = keys ? "Click it again to pick the fruit." : "Pinch it, or move off and hover on it again, to pick the fruit.";
+  let hint;
+  if (isRipe(p)) hint = keys ? "Click it again to pick the fruit." : "Point away, then back at it, to pick.";
+  else if (d.bad) hint = keys ? "Press C to cut it down." : "Karate chop to cut it down.";
+  else if (bug) hint = keys ? "Press C to shoo the bug." : "Karate chop to shoo the bug.";
+  else hint = keys ? "Click it again to close." : "Point, then make a fist, to close.";
+  setText("info-hint", hint);
+}
+
+// How much sun and rain a plant needs to reach its next stage, as two little clocks.
+// Times assume full sun or full rain (the gauges show what you're actually giving it).
+const fmtSecs = (s) => (s < 60 ? `${Math.max(1, Math.round(s))}s` : `${Math.floor(s / 60)}m ${String(Math.round(s % 60)).padStart(2, "0")}s`);
+function clockSvg(k, color) {
+  const r = 15;
+  const a = Math.min(0.9999, Math.max(0, k)) * Math.PI * 2;
+  const x = 18 + r * Math.sin(a);
+  const y = 18 - r * Math.cos(a);
+  const wedge = k <= 0 ? "" : `<path d="M18 18 L18 ${18 - r} A${r} ${r} 0 ${a > Math.PI ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)} Z" fill="${color}"/>`;
+  return `<svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="${r}" fill="#fff" stroke="#26301f" stroke-width="2"/>${wedge}<circle cx="18" cy="18" r="${r}" fill="none" stroke="#26301f" stroke-width="2"/></svg>`;
+}
+function renderClocks(p) {
+  const el = $("info-clocks");
+  const sp = SPECIES[p.species];
+  if (p.dead || sp.kind === "weed" || p.barren || p.spent) { el.hidden = true; return; }
+  const grow = (env.growMul ?? 1) * (1 - 0.9 * (env.drown || 0));
+  let sun, stage, done;
+  if (p.growth < 1) { done = p.growth; sun = (1 - p.growth) / (sp.rate * grow); stage = "to grow up"; }
+  else if (p.fruit < 1) { done = p.fruit; sun = (1 - p.fruit) / (RULES.ripenRate * grow); stage = "to ripen"; }
+  else { el.hidden = true; return; }
+  const needRain = p.water < 0.45;
+  const rain = needRain ? (0.45 - p.water) / RULES.rainRate : 0;
+  const waterK = Math.min(1, p.water / 0.45);
+  el.hidden = false;
+  el.innerHTML =
+    `<div class="clock">${clockSvg(done, "#ffc23a")}<span><strong>${fmtSecs(sun)} of sun</strong> ${stage}</span></div>` +
+    `<div class="clock">${clockSvg(waterK, "#5f9fe4")}<span>${needRain ? `<strong>${fmtSecs(rain)} of rain</strong> to drink its fill` : "<strong>Watered</strong> no rain needed now"}</span></div>`;
 }
 
 // Pinch (or click) a plant to select it and open its card; a ripe plant is picked as well.
-// Pinch again to close the card.
+// Pinching another plant moves the card to it; pinching empty ground (or the same plant,
+// when there's nothing to pick) closes it.
 function pinch(sx, sy) {
-  if (infoPlant) { hideInfo(); return; }
   const p = pickAt(sx, sy);
-  if (!p) return;
+  if (!p || (p === infoPlant && !isRipe(p))) { hideInfo(); return; }
   if (isRipe(p)) pick(p);
   showInfo(p);
 }
 
+// With the camera, the card stays open while someone is there to read it (they close it by
+// pointing, then making a fist). It closes by itself only when nobody has been in view for a
+// few seconds, or the hand has been away from the plant for a long while.
+const INFO_NOBODY = 3;
+const INFO_AWAY = 30;
+let infoAway = 0;
+let infoNobody = 0;
+function updateInfoAway(dt, c, hover) {
+  if (!infoPlant || document.body.dataset.mode !== "camera") { infoAway = 0; infoNobody = 0; return; }
+  const st = gestures && gestures.state;
+  const someone = st && (st.bodySeen || st.handsSeen > 0);
+  infoNobody = someone ? 0 : infoNobody + dt;
+  infoAway = c.visible && c.hand && hover === infoPlant ? 0 : infoAway + dt;
+  if (infoNobody > INFO_NOBODY || infoAway > INFO_AWAY) hideInfo();
+}
+
 // Hover to select (camera only): hold the hand cursor over a plant and a ring fills; when
-// it's full the plant is selected, as with a pinch. Add ?hover=off to the address to turn it off.
+// it's full the plant is selected, as with a pinch. Off unless the address has ?hover=on:
+// only a pinch opens a plant's card.
 const DWELL_TIME = 1.1;
-const dwellOn = !new URLSearchParams(location.search).has("hover") || new URLSearchParams(location.search).get("hover") !== "off";
+const dwellOn = new URLSearchParams(location.search).get("hover") === "on";
 const dwell = { plant: null, t: 0, done: false };
 // Hover only counts from an open, resting hand: not while dragging or for a moment after
 // (the view is still gliding and plants slide under the cursor), and not mid-pinch or OK sign.
 const DWELL_AFTER_DRAG = 1.0;
+// Pointing works the same way, but only while you point, and a little faster: rest your
+// fingertip on a plant and it's selected (and picked, if it's ripe).
+const POINT_TIME = 0.7;
 function updateDwell(dt, c, hover) {
   const st = gestures && gestures.state;
   const sinceDrag = st ? performance.now() / 1000 - (st.dragEndedAt ?? -10) : 99;
   const viewMoving = field.camTarget !== null || Math.abs(field.camV || 0) > 0.05;
   const handReady = c.pose !== "fist" && c.pose !== "pinch" && c.pose !== "ok";
-  const usable = dwellOn && show.playing() && st && c.visible && c.hand && !c.fist && handReady && !st.active && sinceDrag > DWELL_AFTER_DRAG && !viewMoving && !seedPicker.open;
-  const target = usable ? hover : null;
-  if (target !== dwell.plant) { dwell.plant = target; dwell.t = 0; dwell.done = false; return; }
+  const pointing = st && st.active === "point" && c.pose === "point";
+  const hovering = dwellOn && st && c.hand && !c.fist && handReady && !st.active;
+  const usable = show.playing() && st && c.visible && c.hand && (pointing || hovering) && sinceDrag > DWELL_AFTER_DRAG && !viewMoving && !seedPicker.open;
+  let target = usable ? hover : null;
+  dwell.need = pointing ? POINT_TIME : DWELL_TIME;
+  // Pointing is sticky: once a plant is being filled, it stays the target while the fingertip
+  // is anywhere near it, and a moment of lost tracking (or no plant under it) doesn't reset it.
+  if (pointing && dwell.plant && !dwell.plant.cut && target !== dwell.plant) {
+    const near = pickAt(c.x * W, c.y * H, 120) === dwell.plant;
+    if (near || (!target && (dwell.lostFor = (dwell.lostFor || 0) + dt) < 0.35)) target = dwell.plant;
+  }
+  if (target === dwell.plant) dwell.lostFor = 0;
+  if (!usable && dwell.plant && (dwell.lostFor = (dwell.lostFor || 0) + dt) < 0.35) return;
+  if (target !== dwell.plant) { dwell.plant = target; dwell.t = 0; dwell.done = false; dwell.lostFor = 0; return; }
   if (!target || dwell.done) return;
   dwell.t += dt;
-  if (dwell.t >= DWELL_TIME) {
+  if (dwell.t >= dwell.need) {
     dwell.done = true;
     if (isRipe(target)) pick(target);
     if (infoPlant === target) renderInfo();
@@ -378,8 +580,8 @@ function updateDwell(dt, c, hover) {
   }
 }
 function drawDwell(c) {
-  if (!dwell.plant || dwell.done || dwell.t < 0.15) return;
-  const k = Math.min(1, dwell.t / DWELL_TIME);
+  if (!dwell.plant || dwell.done || dwell.t < 0.1) return;
+  const k = Math.min(1, dwell.t / (dwell.need || DWELL_TIME));
   const x = c.x * W;
   const y = c.y * H;
   ctx.save();
@@ -405,12 +607,13 @@ function drawDebug() {
   const ago = d.lastEvent ? (performance.now() / 1000 - d.lastEvent.t).toFixed(1) : "-";
   const lines = [
     `body ${st.bodySeen ? "seen" : "NOT SEEN"} · hands ${st.handsSeen} · running: ${st.active || "nothing"}${d.quiet > 0 ? ` (quiet ${d.quiet.toFixed(1)}s)` : ""}`,
-    `sun: O ${d.o.o ? "YES" : "no"} · hands on head ${d.o.head ? "YES" : "no"} · held ${(d.oTime || 0).toFixed(2)}s${d.o.seen.length ? ` · can't see ${d.o.seen.join(", ")}` : ""}`,
+    `sun: O ${d.o.o ? "YES" : "no"} · rays ${d.o.rays ? "YES" : "no"} · close-up rays ${d.handRays ? "YES" : "no"} · held ${(d.oTime || 0).toFixed(2)}s${d.o.seen.length ? ` · can't see ${d.o.seen.join(", ")}` : ""}`,
+    `rain: praying ${d.pray ? "YES" : "no"} · close-up praying ${d.handPray ? "YES" : "no"} · time-out T ${d.t ? "YES" : "no"}`,
     `last gesture: ${d.lastEvent ? `${d.lastEvent.type}, ${ago}s ago` : "none yet"}`,
     `hover to select: ${dwellOn ? "on" : "off"}`,
     // Each hand: settled pose (raw this frame), finger bends index/middle/ring/pinky in degrees
     // (straight < 70, curled > 140), thumb-to-index gap and index-tip-to-palm, in palm sizes.
-    ...(d.hands || []).map((h, i) => `hand ${i + 1}: ${h.pose.toUpperCase()} (raw ${h.raw}) · bend ${h.bend.map((b) => Math.round(b)).join("/")} · touch ${h.touch.toFixed(2)} · tip-palm ${h.tipPalm.toFixed(2)}${h.has3D ? "" : " · 2D only"}`),
+    ...(d.hands || []).map((h, i) => `hand ${i + 1}: ${h.pose.toUpperCase()} (raw ${h.raw}) · bend ${h.bend.map((b) => Math.round(b)).join("/")} · touch ${h.touch.toFixed(2)} · tip-palm ${h.tipPalm.toFixed(2)} · fold ${h.fold3.toFixed(2)} 3D / ${h.fold2.toFixed(2)} flat · index ${h.idxFold3.toFixed(2)} / ${h.idxFold2.toFixed(2)} (fist < 1) · out ${h.out.map((o) => (o ? "▲" : "·")).join("")}${h.has3D ? "" : " · 2D only"}`),
   ];
   ctx.save();
   ctx.font = "600 15px ui-monospace, Menlo, monospace";
@@ -422,34 +625,46 @@ function drawDebug() {
   ctx.restore();
 }
 
-function pick(p) {
+function pick(p, by, name) {
   const got = harvest(p);
   if (!got) return;
   const sp = SPECIES[p.species];
-  profile.fruit[p.species] += got.count;
-  profile.seeds[p.species] += got.seeds;
+  profile.fruit[p.species] = (profile.fruit[p.species] || 0) + got.count;
+  profile.seeds[p.species] = (profile.seeds[p.species] || 0) + got.seeds;
   profile.harvests = (profile.harvests || 0) + 1;
   show.harvest(p.species, got.count, got.seeds);
   const s = plantScreen(p);
   const names = FRUIT_NAMES[p.species];
   effects.push({ type: "float", x: s.x, y: s.top, t: 0, life: 1.4, text: `+${got.count} ${got.count === 1 ? names[0] : names[1]}`, color: sp.fruit.ripe });
-  toast(`You picked ${got.count} ${got.count === 1 ? names[0] : names[1]} and got ${got.seeds} ${sp.name.toLowerCase()} seeds back.${got.spent ? " That was its last harvest." : ""}`, "good");
+  sound.play(by === "helper" ? "helperPick" : "pick");
+  if (by === "helper") tally.helperPicked += got.count; else tally.picked += got.count;
+  const who = by === "helper" ? `${name || "A garden helper"} picked` : "You picked";
+  toast(`${who} ${got.count} ${got.count === 1 ? names[0] : names[1]} and got ${got.seeds} ${sp.name.toLowerCase()} seeds back.${got.spent ? " That was its last harvest." : ""}`, "good");
   renderInventory();
   save();
 }
 
 function onGesture(type, data) {
+  // The time-out T works while paused too: it's how the gestures card (and its pause) closes.
+  if (type === "guide") { if (show.playing() || !$("controls").hidden) toggleControls(); return; }
+  // A closed fist closes the gestures card and carries on (once it's been up a moment).
+  if (type === "count") { if (!$("controls").hidden) showPage(data.n); return; }
+  if (type === "fistOn") { if (!$("controls").hidden && performance.now() - controlsOpenedAt > 800) closeControls(); return; }
   if (paused || !show.playing()) return;
   if (type === "sun") return;
+  if (type === "palm") return;
+  if (type === "fan") { fanGust(data.x * W, data.y * H); return; }
+  if (type === "pointToFist") { if (infoPlant) hideInfo(); return; }
   if (type === "sow") sowAt(data.x * W, data.y * H);
-  else if (type === "seedsOpen") openSeedPicker("gesture");
-  else if (type === "seedsDone") closeSeedPicker(!data.cancel);
-  else if (type === "chop") chop();
+  else if (type === "seedsOpen") { sound.play("seedsOpen"); openSeedPicker("gesture"); }
+  else if (type === "seedsDone") { if (!data.cancel) sound.play("seedsDone"); closeSeedPicker(!data.cancel); }
+  else if (type === "chop") chop(data.x * W);
   else if (type === "pinch") pinch(data.x * W, data.y * H);
+  else if (type === "dragEnd") releaseDrag();
   else if (type === "drag") {
     // The field follows the fist like dragging with the mouse, but glides there.
     const now = performance.now() / 1000;
-    if (field.camTarget === null) { field.camTarget = field.camX; field.dragVel = 0; field.dragAt = now; }
+    if (field.camTarget === null) { field.camTarget = field.camX; field.dragVel = 0; field.dragAt = now; hideInfo(); sound.play("dragStart"); }
     const before = field.camTarget;
     field.camTarget = clampCam(field.camTarget - (data.dx * 1.2) / (0.8 * parallax(0.6)));
     const gap = Math.max(1 / 60, now - field.dragAt);
@@ -460,6 +675,21 @@ function onGesture(type, data) {
 }
 
 const clampCam = (x) => Math.max(0.55, Math.min(WORLD - 0.55, x));
+
+// Letting go of a fist drag: the hand no longer steers. The view carries on at the speed the
+// fist was moving just before it opened, and slows to a stop. A fist that had stopped moving
+// before it opened leaves no fling.
+const GLIDE_DECAY = 0.08;   // share of the glide speed left after a second
+const FLING_WINDOW = 0.3;   // seconds after the last fist reading that its speed still counts
+function releaseDrag() {
+  if (field.camTarget === null) return;
+  const since = performance.now() / 1000 - field.dragAt;
+  const fling = since < FLING_WINDOW ? field.dragVel * (1 - since / FLING_WINDOW) : 0;
+  // Plus enough to finish catching up with the fist's last spot (the view lags it a little).
+  const toGo = field.camTarget - field.camX;
+  field.camV = Math.max(-2.5, Math.min(2.5, fling)) + toGo * -Math.log(GLIDE_DECAY);
+  field.camTarget = null;
+}
 
 // Keyboard and mouse stand in for the body when there's no camera.
 // ---------- mirror ----------
@@ -531,16 +761,19 @@ function drawMirror() {
 // ---------- pause ----------
 
 let paused = false;
+let pausedBy = null;   // "admin" (Space / Esc) or "guide" (the gestures card)
 
-function setPaused(on) {
-  if (on === paused || !$("intro").hidden) return;
+function setPaused(on, by = "admin") {
+  if (on === paused || (!SHOW && !$("intro").hidden)) return;
   paused = on;
-  $("pause").hidden = !on;
+  pausedBy = on ? by : null;
+  if (by === "admin") sound.play(on ? "pause" : "resume");
+  $("pause").hidden = !(on && by === "admin");
+  if (!on && !$("controls").hidden) closeControls();
   document.body.dataset.paused = String(on);
   input.sunKey = false;
   input.rainKey = false;
-  if (!on) last = performance.now();
-  else save();
+  if (on) save();
 }
 
 $("resume").addEventListener("click", () => setPaused(false));
@@ -548,7 +781,8 @@ $("resume").addEventListener("click", () => setPaused(false));
 window.addEventListener("keydown", (e) => {
   // Leave browser shortcuts alone (Cmd+Shift+R, Cmd+C, Ctrl+R…).
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === "Escape") {
+  // Admin pause: Esc, or Space during play (Space on the opening screen skips the wait).
+  if (e.key === "Escape" || (SHOW && e.key === " " && !e.repeat && (paused || show.playing()))) {
     e.preventDefault();
     if (seedPicker.open) closeSeedPicker(false);
     else if (modal) closePanel();
@@ -556,16 +790,18 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (modal) return;
-  if (/^[1-7]$/.test(e.key) && !paused) { chooseSeed(CROPS[Number(e.key) - 1]); if (seedPicker.open) closeSeedPicker(false); e.preventDefault(); return; }
+  if (/^[0-9]$/.test(e.key) && !paused && CROPS[(Number(e.key) + 9) % 10]) { chooseSeed(CROPS[(Number(e.key) + 9) % 10]); if (seedPicker.open) closeSeedPicker(false); e.preventDefault(); return; }
   if (e.key.toLowerCase() === "m" && !e.repeat && gestures) { setMirror(!mirrorOn); e.preventDefault(); return; }
   if (e.key.toLowerCase() === "d" && !e.repeat && gestures) { debugOn = !debugOn; e.preventDefault(); return; }
+  if (e.key.toLowerCase() === "g" && !e.repeat) { toggleControls(); e.preventDefault(); return; }
+  if (e.key.toLowerCase() === "v" && !e.repeat) { sound.start(); sound.toggle(); toast(sound.muted() ? "Sound off (V to turn it back on)" : "Sound on"); e.preventDefault(); return; }
   if (paused) return;
   if (e.target.closest && e.target.closest("button, input")) return;
   const k = e.key.toLowerCase();
   if (k === "o") input.sunKey = true;
   else if (k === "r") input.rainKey = true;
   else if (k === "s" && !e.repeat) throwSeeds(input.mouse.x * W);
-  else if (k === "c" && !e.repeat) chop();
+  else if (k === "c" && !e.repeat) chop(input.mouse.x * W);
   else if (k === "arrowleft") field.camV = -0.9;
   else if (k === "arrowright") field.camV = 0.9;
   else return;
@@ -680,7 +916,240 @@ function drawGround() {
     ctx.lineTo(W, y);
     ctx.stroke();
   }
+  drawBeds();
+  for (const h of helpers.outside()) helpers.draw(h);
+  drawFence();
+  helpers.drawBlanket();
   return dryness;
+}
+
+// ---------- family beds ----------
+// Crops of the same family growing close together become a bed: a patch of dark, worked soil
+// tinted for the family, with a wooden sign. The garden sorts itself by what people plant.
+
+const BED_STYLE = {
+  "Nightshade family": { short: "Nightshades", tint: "#c8553d" },
+  "Rose family": { short: "Roses", tint: "#d0456a" },
+  "Daisy family": { short: "Daisies", tint: "#e0a81e" },
+  "Mint family": { short: "Mints", tint: "#8a6cc9" },
+  "Onion family": { short: "Onions", tint: "#c9a46a" },
+  "Aloe family (succulents)": { short: "Succulents", tint: "#5f9e86" },
+  "Gourd family": { short: "Gourds", tint: "#e57f25" },
+  "Heath family": { short: "Heaths", tint: "#4f63b0" },
+};
+const FAMILY_FACTS = {
+  "Nightshade family": "Tomatoes, peppers and eggplants are cousins: their flowers all have five petals joined in a star.",
+  "Rose family": "Strawberries and raspberries are roses' relatives. Apples, cherries and almonds are too.",
+  "Daisy family": "A sunflower 'flower' is really hundreds of tiny flowers packed into one head. Every daisy works that way.",
+  "Mint family": "Basil and lavender are both mints: square stems, leaves in pairs, and scented oils.",
+  "Onion family": "Onions, garlic, leeks and chives all store food in layered bulbs underground.",
+  "Aloe family (succulents)": "Succulents store water in thick leaves, so they get by on very little rain.",
+  "Gourd family": "Pumpkins, cucumbers and melons are all gourds: sprawling vines with big leaves and tendrils.",
+  "Heath family": "Blueberries are heaths, like cranberries: they like acidic soil.",
+};
+const BED_NEAR_X = 0.32;
+const BED_NEAR_Z = 0.26;
+let beds = [];
+let bedsAt = -1;
+const bedsSeen = new Set();
+
+function computeBeds() {
+  const crops = field.plants.filter((p) => !p.cut && !p.dead && SPECIES[p.species].kind === "crop" && BED_STYLE[FAMILIES[p.species]]);
+  const groups = new Map();
+  for (const p of crops) {
+    const fam = FAMILIES[p.species];
+    if (!groups.has(fam)) groups.set(fam, []);
+    groups.get(fam).push(p);
+  }
+  const out = [];
+  for (const [fam, list] of groups) {
+    // Single-link clusters: two plants are in one bed if a chain of close neighbours joins them.
+    const seen = new Set();
+    for (const start of list) {
+      if (seen.has(start)) continue;
+      const bed = [start];
+      seen.add(start);
+      for (let i = 0; i < bed.length; i++) {
+        for (const q of list) {
+          if (seen.has(q)) continue;
+          if (Math.abs(q.x - bed[i].x) <= BED_NEAR_X && Math.abs(q.z - bed[i].z) <= BED_NEAR_Z) { seen.add(q); bed.push(q); }
+        }
+      }
+      if (bed.length < 2) continue;
+      const xs = bed.map((p) => p.x), zs = bed.map((p) => p.z);
+      out.push({
+        family: fam, ...BED_STYLE[fam], count: bed.length,
+        x0: Math.min(...xs) - 0.09, x1: Math.max(...xs) + 0.09,
+        z0: Math.max(0.02, Math.min(...zs) - 0.05), z1: Math.min(1, Math.max(...zs) + 0.05),
+        species: [...new Set(bed.map((p) => p.species))],
+      });
+    }
+  }
+  for (const b of out) {
+    if (bedsSeen.has(b.family)) continue;
+    bedsSeen.add(b.family);
+    if (bedsAt >= 0) { const n = b.family.replace(" (succulents)", ""); toast(`${/^[AEIOU]/.test(n) ? "An" : "A"} ${n} bed! ${FAMILY_FACTS[b.family] || ""}`, "good"); }
+  }
+  beds = out;
+}
+
+function drawBeds() {
+  const now = env.time;
+  if (bedsAt < 0 || now - bedsAt > 1) { computeBeds(); bedsAt = now; }
+  ctx.save();
+  for (const b of beds) {
+    const pts = [project(b.x0, b.z0), project(b.x1, b.z0), project(b.x1, b.z1), project(b.x0, b.z1)];
+    if (pts[1].x < -20 || pts[0].x > W + 20) continue;
+    // Rounded corners: a path through the edge midpoints, curving at each corner.
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const a = pts[i], n = pts[(i + 1) % 4];
+      const m = { x: (a.x + n.x) / 2, y: (a.y + n.y) / 2 };
+      if (i === 0) ctx.moveTo((pts[3].x + a.x) / 2, (pts[3].y + a.y) / 2);
+      ctx.quadraticCurveTo(a.x, a.y, m.x, m.y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = rgba(mix("#5b4128", b.tint, 0.18), 0.42 + env.rain * 0.15);
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.5, pts[2].unit * 0.014);
+    ctx.strokeStyle = rgba(b.tint, 0.75);
+    ctx.setLineDash([pts[2].unit * 0.04, pts[2].unit * 0.03]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+}
+
+// A bed's sign: a stake at the front left corner, drawn with the plants so depth is right.
+function bedSigns() {
+  return beds.map((b) => ({ z: b.z1, bed: b }));
+}
+
+function drawBedSign(b) {
+  const s = project(b.x0 + 0.03, b.z1);
+  if (s.x < -80 || s.x > W + 80) return;
+  const px = Math.max(11, Math.min(22, s.unit * 0.06));
+  ctx.save();
+  ctx.font = `700 ${px}px Inter, system-ui, sans-serif`;
+  const label = b.short;
+  const tw = ctx.measureText(label).width;
+  const w = tw + px * 1.1, h = px * 1.55;
+  const post = s.unit * 0.16;
+  const top = s.y - post - h;
+  ctx.lineJoin = "round";
+  // Stake.
+  ctx.fillStyle = "#a57a4c";
+  ctx.strokeStyle = "#26301f";
+  ctx.lineWidth = Math.max(1, px * 0.09);
+  ctx.beginPath();
+  ctx.rect(s.x - px * 0.14, top + h - 1, px * 0.28, post + 1);
+  ctx.fill();
+  ctx.stroke();
+  // Plank, with a stripe of the bed's colour.
+  ctx.beginPath();
+  ctx.roundRect(s.x - w / 2, top, w, h, px * 0.25);
+  ctx.fillStyle = "#e9d3a6";
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = b.tint;
+  ctx.fillRect(s.x - w / 2 + px * 0.3, top + h - px * 0.32, w - px * 0.6, px * 0.14);
+  ctx.fillStyle = "#3a2a18";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, s.x, top + h * 0.45);
+  ctx.restore();
+}
+
+// A wooden post-and-rail fence around the back and the two sides of the field, in perspective.
+const FENCE_STEP = 0.14;
+function drawFence() {
+  const wood = mix("#b88a5a", "#7d7466", env.rain * 0.4);
+  const ink = "#26301f";
+  const posts = [];
+  // Along the back, then down each side toward you.
+  // The back fence has a gap for the gate, with a post on each side.
+  const gl = GATE_X - GATE_W / 2;
+  const gr = GATE_X + GATE_W / 2;
+  const backL = [];
+  const backR = [];
+  for (let x = -0.05; x < gl - 0.02; x += FENCE_STEP) backL.push(project(x, 0));
+  backL.push(project(gl, 0));
+  backR.push(project(gr, 0));
+  for (let x = gr + FENCE_STEP; x <= WORLD + 0.05001; x += FENCE_STEP) backR.push(project(x, 0));
+  const side = (x) => { const ps = []; for (let z = 0; z <= 1.0001; z += 0.09) ps.push(project(x, z)); return ps; };
+  const runs = [backL, backR, side(-0.05), side(WORLD + 0.05)];
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  for (const run of runs) {
+    // Rails first, behind the posts.
+    for (const rail of [0.55, 0.85]) {
+      ctx.beginPath();
+      run.forEach((p, i) => {
+        const y = p.y - p.unit * 0.32 * rail;
+        if (i === 0) ctx.moveTo(p.x, y); else ctx.lineTo(p.x, y);
+      });
+      const w = Math.max(1.5, run[run.length - 1].unit * 0.022);
+      ctx.lineWidth = w + 2.4;
+      ctx.strokeStyle = ink;
+      ctx.stroke();
+      ctx.lineWidth = w;
+      ctx.strokeStyle = wood;
+      ctx.stroke();
+    }
+    for (const p of run) posts.push(p);
+  }
+  // Posts, far to near.
+  posts.sort((a, b) => a.y - b.y);
+  for (const p of posts) {
+    if (p.x < -40 || p.x > W + 40) continue;
+    const h = p.unit * 0.36;
+    const w = Math.max(2.5, p.unit * 0.04);
+    ctx.beginPath();
+    ctx.moveTo(p.x - w / 2, p.y);
+    ctx.lineTo(p.x - w / 2, p.y - h + w * 0.4);
+    ctx.lineTo(p.x, p.y - h);
+    ctx.lineTo(p.x + w / 2, p.y - h + w * 0.4);
+    ctx.lineTo(p.x + w / 2, p.y);
+    ctx.closePath();
+    ctx.fillStyle = wood;
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, p.unit * 0.008);
+    ctx.strokeStyle = ink;
+    ctx.stroke();
+  }
+  drawGate(wood, ink);
+  ctx.restore();
+}
+
+// The garden gate: a little picket panel hinged on the left post that swings in toward you
+// when a helper comes or goes.
+const GATE_X = WORLD / 2;
+const GATE_W = 0.14;
+function drawGate(wood, ink) {
+  const open = helpers.gate.open;
+  const ang = open * Math.PI * 0.45;
+  const hx = GATE_X - GATE_W / 2;
+  const a = project(hx, 0);
+  const b = project(hx + Math.cos(ang) * GATE_W, Math.sin(ang) * GATE_W * 1.2);
+  const h1 = a.unit * 0.3;
+  const h2 = b.unit * 0.3;
+  // Frame and pickets.
+  const lw = Math.max(1.5, a.unit * 0.02);
+  const line = (x1, y1, x2, y2) => {
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+    ctx.lineWidth = lw + 2.4; ctx.strokeStyle = ink; ctx.stroke();
+    ctx.lineWidth = lw; ctx.strokeStyle = wood; ctx.stroke();
+  };
+  for (const r of [0.2, 0.85]) line(a.x, a.y - h1 * r, b.x, b.y - h2 * r);
+  line(a.x, a.y - h1 * 0.2, b.x, b.y - h2 * 0.85); // brace
+  for (let i = 0; i <= 4; i++) {
+    const k = i / 4;
+    const x = a.x + (b.x - a.x) * k;
+    const y = a.y + (b.y - a.y) * k;
+    const h = h1 + (h2 - h1) * k;
+    line(x, y - h * 0.05, x, y - h * 1.02);
+  }
 }
 
 function drawGrassBlade(b, dryness) {
@@ -755,6 +1224,35 @@ function drawEffects(dt) {
       ctx.moveTo(e.x - 60, horizon() + H * 0.05);
       ctx.lineTo(e.x + 60, H * 0.98);
       ctx.stroke();
+    }
+    if (e.type === "clouds") {
+      // Clouds gather over the sky and drift apart again: a prayer the sky didn't answer.
+      const k = e.t / e.life;
+      ctx.save();
+      ctx.globalAlpha = Math.sin(k * Math.PI) * 0.35;
+      ctx.fillStyle = "#5b6470";
+      ctx.fillRect(0, 0, W, horizon() + H * 0.05);
+      ctx.restore();
+    }
+    if (e.type === "gust") {
+      // Wind streaks blowing out from the hand both ways.
+      const k = e.t / e.life;
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.strokeStyle = `rgba(255,255,255,${0.85 * (1 - k)})`;
+      ctx.lineWidth = 4 * (1 - k) + 1.5;
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 4; i++) {
+          const y = e.y + (i - 1.5) * H * 0.05;
+          const x0 = e.x + side * (40 + k * W * 0.18);
+          const len = W * 0.08;
+          ctx.beginPath();
+          ctx.moveTo(x0, y);
+          ctx.quadraticCurveTo(x0 + side * len * 0.5, y - H * 0.02, x0 + side * len, y + (i % 2 ? 6 : -6));
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
     }
   }
 }
@@ -871,7 +1369,12 @@ function drawGhostHand(hand, dt, oProgress) {
 function drawGhosts(dt) {
   if (!gestures || !gestures.state.ready) return;
   const st = gestures.state;
-  for (const hand of st.hands) if (hand.alpha > 0.02) drawGhostHand(hand, dt, st.oProgress);
+  // Praying hands and sun rays show as a picture in the middle, not the (often jumpy) tracked
+  // hands, once the Gemini pictures exist (tools/gemini-art.mjs hands).
+  ghostArt.a += ((st.art ? 1 : 0) - ghostArt.a) * Math.min(1, dt * 10);
+  if (st.art) ghostArt.last = st.art;
+  const shown = ghostArt.a > 0.02 && ghostArt.last && drawGestureArt(ghostArt.last, ghostArt.a);
+  if (!(st.art && shown)) for (const hand of st.hands) if (hand.alpha > 0.02) drawGhostHand(hand, dt, st.oProgress);
 
   for (let i = ghostDrops.length - 1; i >= 0; i--) {
     const d = ghostDrops[i];
@@ -884,6 +1387,11 @@ function drawGhosts(dt) {
     ctx.ellipse(d.x, d.y, 2.5, 5, 0, 0, Math.PI * 2);
     ctx.fill();
   }
+}
+
+const ghostArt = { a: 0, last: null };
+function drawGestureArt(art, alpha) {
+  return drawPicture(ctx, W, H, art.kind === "pray" ? "rain" : "sun", alpha, art.on, env.time);
 }
 
 function drawCursor(c, hover) {
@@ -915,6 +1423,17 @@ function drawCursor(c, hover) {
     ctx.fill();
   }
   if (!c.visible || !c.hand || c.fist) return;
+  // Pointing: a bold dot right on the fingertip, where the pick lands.
+  if (c.pose === "point") {
+    ctx.beginPath();
+    ctx.arc(c.x * W, c.y * H, 7, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(38,48,31,0.95)";
+    ctx.stroke();
+    return;
+  }
   // A small target between thumb and index: this is where a pinch picks.
   ctx.beginPath();
   ctx.arc(c.x * W, c.y * H, 6, 0, Math.PI * 2);
@@ -923,16 +1442,302 @@ function drawCursor(c, hover) {
   ctx.stroke();
 }
 
+// ---------- garden creatures ----------
+const creatures = createCreatures({
+  ctx,
+  size: () => ({ W, H }),
+  horizon,
+  project,
+  plantScreen,
+  plants: () => field.plants,
+  isCrop: (p) => SPECIES[p.species].kind !== "weed",
+  camX: () => field.camX,
+  worldW: WORLD,
+  env,
+  playing: () => show.playing() && (!gestures || gestures.state.bodySeen || gestures.state.handsSeen > 0 || document.body.dataset.mode !== "camera"),
+  onPest: (pest) => {
+    sound.play("pest");
+    const name = SPECIES[pest.plant.species].name.toLowerCase();
+    toast(`A ${pest.kind} is eating the ${name}! Karate chop near it to shoo it away.`, "bad");
+  },
+  onShoo: (pest) => (tally.shooed++, sound.play("slipper"), setTimeout(() => sound.play("flee"), 250), toast(pest.kind === "beetle" ? "Shoo! The beetle flew off." : "Shoo! The caterpillar ran away.", "good")),
+  dropSeed: birdSeed,
+});
+
+// Garden helpers: the characters from Sammy's Visual Language card. They drop by now and
+// then through the gate in the back fence to tend the garden.
+const helpers = createHelpers({
+  ctx,
+  project,
+  plantScreen,
+  plants: () => field.plants,
+  isCrop: (p) => SPECIES[p.species].kind !== "weed",
+  isWeed: (p) => SPECIES[p.species].kind === "weed",
+  isRipe,
+  camX: () => field.camX,
+  gateX: GATE_X,
+  worldW: WORLD,
+  env,
+  pests: () => creatures.pests,
+  shoo: (plant) => creatures.shoo(null, plant),
+  pickFruit: (p, name) => pick(p, "helper", name),
+  water: (p, amount) => { if (!p.wateringSound || performance.now() - p.wateringSound > 2600) { p.wateringSound = performance.now(); sound.play("water"); } p.water = Math.min(1, p.water + amount); },
+  watered: (p, name) => { tally.watered++; toast(`${name || "A garden helper"} watered the ${SPECIES[p.species].name.toLowerCase()}.`, "good"); },
+  arrived: (name) => toast(`${name} came by to check on the garden.`),
+  picnic: (names) => toast(`${names.slice(0, -1).join(", ")} and ${names[names.length - 1]} are coming in for a picnic!`, "good"),
+  pullWeed: (p, name) => {
+    const who = name || "A garden helper";
+    p.cut = { t: 0, dir: Math.random() < 0.5 ? -1 : 1 };
+    sound.play("weed");
+    if (infoPlant === p) hideInfo();
+    toast(p.dead ? `${who} cleared a dead ${SPECIES[p.species].name.toLowerCase()}.` : `${who} pulled up ${a(SPECIES[p.species].name.toLowerCase())}.`, "good");
+  },
+});
+
+// Fanning a hand: a gust of wind. Plants sway hard, and garden helpers near the hand wobble,
+// get pushed along, or sit down on their butts.
+let gust = 0;
+function fanGust(sx, sy) {
+  gust = 1.4;
+  sound.play("gust");
+  effects.push({ type: "gust", x: sx, y: sy, t: 0, life: 0.8, dir: sx < W / 2 ? 1 : -1 });
+  const fell = helpers.blow(sx, sy, W);
+  if (fell > 0) setTimeout(() => sound.play("fall"), 200);
+  tally.knocked += Math.max(0, fell);
+  if (fell > 0) toast(fell === 1 ? "Whoa! The gust knocked a helper on their butt." : "Whoa! The gust knocked them over.", "good");
+}
+
+
+// The current visitor's character (null between visitors).
+let visitor = null;
+function setVisitor(v) {
+  visitor = v ? { ...v, at: Date.now() } : null;
+  $("you-badge").hidden = !visitor;
+  if (visitor) {
+    helpers.portrait($("you-pic"), visitor.look, visitor.shirt, visitor.pants);
+    toast("This is you in the garden's style. Everything you plant gets your mark.", "good");
+  }
+}
+
+// The visitor as a character in the style of the cast, based on how they look:
+//  - face: their own skin tone, made bold and vibrant like the cast's faces (same hue family,
+//    more colour, a similar lightness)
+//  - head: a hat if there's something on top of the head that isn't hair or the wall behind,
+//    otherwise their hair colour, long if it lies on the shoulders
+//  - clothes: the main colour of their top and of their bottoms (the most common colour, so
+//    a pattern or logo doesn't turn it muddy)
+// Only colours are read from one camera frame; nothing is saved or sent.
+function makeYouLook() {
+  const b = gestures && gestures.state.bodyPts;
+  const video = $("video");
+  if (!b || !b.left_shoulder || !b.right_shoulder || !b.nose || !video.videoWidth) return null;
+  const cw = 200, ch = Math.round(200 * video.videoHeight / video.videoWidth);
+  const c = document.createElement("canvas");
+  c.width = cw; c.height = ch;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(video, 0, 0, cw, ch);
+  // Points are mirrored (u = 1 - x); back to the camera picture's own pixels.
+  const pixels = (u, v, ru, rv) => {
+    const x = (1 - u) * cw, y = v * ch;
+    const w = Math.max(3, ru * cw), h = Math.max(3, rv * ch);
+    const x0 = Math.round(Math.max(0, Math.min(cw - 2, x - w / 2))), y0 = Math.round(Math.max(0, Math.min(ch - 2, y - h / 2)));
+    const ww = Math.max(1, Math.min(Math.round(w), cw - x0)), hh = Math.max(1, Math.min(Math.round(h), ch - y0));
+    return g.getImageData(x0, y0, ww, hh).data;
+  };
+  // The most common colour in a patch (colours grouped coarsely, then averaged in the group).
+  const main = (u, v, ru, rv) => {
+    const d = pixels(u, v, ru, rv);
+    const bins = new Map();
+    for (let i = 0; i < d.length; i += 4) {
+      const k = (d[i] >> 5) * 64 + (d[i + 1] >> 5) * 8 + (d[i + 2] >> 5);
+      const e = bins.get(k) || [0, 0, 0, 0];
+      e[0] += d[i]; e[1] += d[i + 1]; e[2] += d[i + 2]; e[3]++;
+      bins.set(k, e);
+    }
+    let best = null;
+    for (const e of bins.values()) if (!best || e[3] > best[3]) best = e;
+    return best ? [best[0] / best[3], best[1] / best[3], best[2] / best[3]] : null;
+  };
+  const diff = (a, z) => (a && z ? Math.hypot(a[0] - z[0], a[1] - z[1], a[2] - z[2]) : 999);
+  const hex = (col) => "#" + col.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("");
+  const toHsl = ([r, gg, bl]) => {
+    r /= 255; gg /= 255; bl /= 255;
+    const mx = Math.max(r, gg, bl), mn = Math.min(r, gg, bl), l = (mx + mn) / 2;
+    if (mx === mn) return [0, 0, l];
+    const dd = mx - mn, sat = l > 0.5 ? dd / (2 - mx - mn) : dd / (mx + mn);
+    const hue = mx === r ? (gg - bl) / dd + (gg < bl ? 6 : 0) : mx === gg ? (bl - r) / dd + 2 : (r - gg) / dd + 4;
+    return [hue * 60, sat, l];
+  };
+  const fromHsl = (hh, ss, ll) => {
+    const k = (n) => (n + hh / 30) % 12;
+    const a = ss * Math.min(ll, 1 - ll);
+    return [0, 8, 4].map((n) => 255 * (ll - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
+  };
+  // Bold, like the cast: much more colour, lightness kept in a lively range.
+  const vivid = (col, minL = 0.38, maxL = 0.72, sat = 0.85) => {
+    const [hh, ss, ll] = toHsl(col);
+    return hex(fromHsl(hh, Math.max(sat, ss), Math.max(minL, Math.min(maxL, ll * 1.1))));
+  };
+
+  const ls = b.left_shoulder, rs = b.right_shoulder, nose = b.nose;
+  const sw = Math.abs(ls.u - rs.u);
+  const mu = (ls.u + rs.u) / 2, mv = (ls.v + rs.v) / 2;
+  const toward = Math.sign(ls.u - rs.u) || 1;   // which way "left of the picture" is for the body
+
+  // Skin: the cheeks, beside and just under the nose.
+  const skin = main(nose.u, nose.v + sw * 0.06, sw * 0.22, sw * 0.12);
+  let face;
+  if (skin) {
+    // Keep the warm hue family of skin (reds to golds), push the colour way up.
+    const [hh, , ll] = toHsl(skin);
+    const hue = Math.max(5, Math.min(45, hh || 25));
+    face = hex(fromHsl(hue, 0.9, Math.max(0.36, Math.min(0.78, ll * 1.08))));
+  } else face = FACES[Math.floor(Math.random() * FACES.length)];
+
+  // Head: top of the head, the hair at the side of the head, and the wall beside the head.
+  const top = main(nose.u, nose.v - sw * 0.62, sw * 0.3, sw * 0.14);
+  const sideU = b.left_ear && b.right_ear ? (toward > 0 ? b.left_ear.u : b.right_ear.u) + toward * sw * 0.08 : nose.u + toward * sw * 0.32;
+  const side = main(sideU, nose.v - sw * 0.1, sw * 0.1, sw * 0.14);
+  const wall = main(nose.u + toward * sw * 0.95, nose.v - sw * 0.5, sw * 0.2, sw * 0.2);
+  const hairLike = (col) => col && toHsl(col)[2] < 0.45 && diff(col, wall) > 40;
+  // A hat: something on top that is neither the wall nor the same as the hair at the side, and
+  // isn't their skin (a bald head).
+  const hat = top && diff(top, wall) > 55 && diff(top, side) > 60 && diff(top, skin) > 60;
+  const hairCol = hairLike(side) ? side : hairLike(top) ? top : null;
+  // Long hair: the patch beside the neck, just above the shoulders, looks like the hair.
+  const neck = main(mu + toward * sw * 0.28, mv - sw * 0.12, sw * 0.12, sw * 0.12);
+  const long = !!hairCol && diff(neck, hairCol) < 50;
+  const hair = hairCol ? hex(hairCol.map((v) => v * 0.9)) : "#151515";
+  const look = { face, hair };
+  if (hat) {
+    look.cap = vivid(top, 0.3, 0.8, 0.6);
+    look.style = long ? "long" : "bigcap";
+  } else if (!hairCol) {
+    look.style = "short";   // very short hair or none: a close crop
+  } else if (long) {
+    look.style = ["long", "long", "bob", "curly"][Math.floor(Math.random() * 4)];
+  } else {
+    look.style = ["short", "round", "short"][Math.floor(Math.random() * 3)];
+    look.spiky = Math.random() < 0.5;
+  }
+
+  // Clothes: the main colour of the top (chest) and the bottoms (thighs).
+  const shirt = main(mu, mv + sw * 0.5, sw * 0.6, sw * 0.45);
+  const hipV = b.left_hip && b.right_hip ? (b.left_hip.v + b.right_hip.v) / 2 : null;
+  const pants = hipV && hipV + sw * 0.45 < 0.98 ? main((b.left_hip.u + b.right_hip.u) / 2, hipV + sw * 0.4, sw * 0.5, sw * 0.3) : null;
+  return {
+    look,
+    shirt: shirt ? vivid(shirt, 0.3, 0.8, 0.6) : "#5b8fd9",
+    pants: pants ? vivid(pants, 0.22, 0.6, 0.45) : "#34507f",
+  };
+}
+
+// Now and then a helper in the garden brings a plant from a new group (a succulent: aloe vera)
+// and plants it beside them.
+let giftIn = 70 + Math.random() * 50;
+function updateGifts(dt) {
+  if (!show.playing() || !GIFTS.length) return;
+  if ((giftIn -= dt) > 0) return;
+  giftIn = 150 + Math.random() * 90;
+  const h = helpers.all().find((o) => o.state === "inside" && !o.picnic && o.look.name);
+  const living = field.plants.filter((p) => !p.cut).length;
+  if (!h || living >= MAX_PLANTS) { giftIn = 20; return; }
+  const species = GIFTS[Math.floor(Math.random() * GIFTS.length)];
+  const x = Math.max(0.05, Math.min(WORLD - 0.05, h.x + h.dir * 0.08));
+  const z = Math.max(0.12, Math.min(0.95, h.z + 0.03));
+  const p = createPlant(species, x, z, 0.08);
+  p.water = 0.6;
+  p.by = { look: h.look, shirt: h.shirt, pants: h.pants, at: -1, name: h.look.name };
+  field.plants.push(p);
+  const first = !wildSeen.has(species);
+  wildSeen.add(species);
+  if (first) sound.play("unlock");
+  toast(first ? `${h.look.name} planted ${a(SPECIES[species].name.toLowerCase())}. A new plant group: ${FAMILIES[species] || "new"}!` : `${h.look.name} planted ${a(SPECIES[species].name.toLowerCase())}.`, "good");
+}
+
+// A bird over the field drops a seed. Often it's a wild plant you can't choose yourself.
+const wildSeen = new Set();
+function birdSeed(sx, sy) {
+  const living = field.plants.filter((p) => !p.cut).length;
+  if (living + field.seeds.length >= MAX_PLANTS) return;
+  const z = 0.25 + Math.random() * 0.6;
+  const x = Math.max(0.05, Math.min(WORLD - 0.05, unproject(sx, z)));
+  if (field.plants.some((p) => !p.cut && Math.abs(p.x - x) < 0.05 && Math.abs(p.z - z) < 0.06)) return;
+  const species = Math.random() < 0.75 ? WILD[Math.floor(Math.random() * WILD.length)] : CROPS[Math.floor(Math.random() * CROPS.length)];
+  field.seeds.push({ x, z, t: 0, dur: 1.1, fromX: sx, fromY: sy, arc: 0, species, by: { bird: true } });
+  sound.play("birdSeed");
+  tally.birdSeeds++;
+  const name = SPECIES[species].name.toLowerCase();
+  if (SPECIES[species].wild && !wildSeen.has(species)) {
+    wildSeen.add(species);
+    sound.play("unlock");
+    toast(`A bird dropped a seed. A new plant is coming up: ${a(name)}!`, "good");
+  } else toast(`A bird dropped ${a(name)} seed.`);
+}
+
 // ---------- loop ----------
 
 let last = performance.now();
+let lastSunWanted = false;
+
+// ---------- the sky's own mind ----------
+// Praying for rain doesn't always work: each prayer has a chance of being answered, and the
+// chance grows with each unanswered one so nobody is stuck. And now and then the sun comes out
+// by itself, partly cloudy, for a little while: a short break, never the whole job.
+const RAIN_CHANCE = 0.65;        // first prayer
+const RAIN_CHANCE_STEP = 0.2;    // added after each unanswered prayer
+const NATURAL_SUN = 0.45;        // how strong the sun is on its own (yours is 1)
+let prayerAnswered = false;
+let wasPraying = false;
+let missedPrayers = 0;
+let naturalSun = 0;
+let naturalSunWant = 0;
+let naturalSunIn = 45 + Math.random() * 30;
+let naturalSunFor = 0;
+function updateSkyLuck(dt, praying, playerSun) {
+  if (praying && !wasPraying) {
+    const chance = Math.min(1, RAIN_CHANCE + missedPrayers * RAIN_CHANCE_STEP);
+    prayerAnswered = Math.random() < chance;
+    tally.prayers++;
+    if (prayerAnswered) tally.answered++;
+    if (prayerAnswered) missedPrayers = 0;
+    else {
+      missedPrayers++;
+      toast("The clouds gathered… but no rain this time. Try praying again.", "bad");
+      effects.push({ type: "clouds", t: 0, life: 2.5 });
+    }
+  }
+  if (!praying) prayerAnswered = false;
+  wasPraying = praying;
+  // Partly cloudy sun, on its own.
+  if (naturalSunFor > 0) {
+    naturalSunFor -= dt;
+    if (naturalSunFor <= 0) {
+      naturalSunWant = 0;
+      naturalSunIn = 40 + Math.random() * 40;
+      if (!playerSun && show.playing()) toast("The clouds are back. The garden needs you to be the sun again.");
+    }
+  } else if ((naturalSunIn -= dt) <= 0 && env.rain < 0.2) {
+    naturalSunFor = 10 + Math.random() * 10;
+    naturalSunWant = NATURAL_SUN;
+    if (show.playing()) toast("The sun peeked out on its own: partly cloudy. It's only half as strong as you, though.", "good");
+  }
+  naturalSun += (naturalSunWant - naturalSun) * Math.min(1, dt * 0.8);
+  updateGifts(dt);
+  if (playerSun) tally.sunYou += dt;
+  else if (naturalSun > 0.2) tally.sunSky += dt;
+}
+let lastRainWanted = false;
 let statsTimer = 0;
 let saveTimer = 0;
 
 function frame(nowMs) {
   drawMirror();
   if (paused || modal) {
-    // Frozen: the last picture stays on screen and nothing grows or dries.
+    // Frozen: the last picture stays on screen and nothing grows or dries. While the gestures
+    // card holds the pause, the camera is still read, so a T can close it.
+    if (paused && pausedBy === "guide" && gestures && gestures.state.ready) gestures.update(Math.min(0.1, (nowMs - last) / 1000));
+    last = nowMs;
     requestAnimationFrame(frame);
     return;
   }
@@ -941,39 +1746,48 @@ function frame(nowMs) {
   env.time += dt;
 
   if (gestures && gestures.state.ready) gestures.update(dt);
-  const sunWanted = input.sunKey || (gestures && gestures.state.sun) ? 1 : 0;
-  const rainWanted = Math.max(input.rainKey ? 1 : 0, gestures ? gestures.state.rain : 0);
+  const playerSun = input.sunKey || (gestures && gestures.state.sun) ? 1 : 0;
+  const praying = !!(gestures && gestures.state.active === "rain");
+  updateSkyLuck(dt, praying, playerSun);
+  const gestureRain = gestures && prayerAnswered ? gestures.state.rain : 0;
+  const rainWanted = Math.max(input.rainKey ? 1 : 0, gestureRain);
+  // The sun is mostly you. Now and then it comes out on its own, partly cloudy (half strength).
+  const sunWanted = Math.max(playerSun, rainWanted > 0.3 ? 0 : naturalSun);
+  if (playerSun && !lastSunWanted) sound.play("sun");
+  if (rainWanted > 0.5 && !lastRainWanted) sound.play("rain");
+  lastSunWanted = !!playerSun;
+  lastRainWanted = rainWanted > 0.5;
+  sound.update(env);
   env.sun += (sunWanted - env.sun) * Math.min(1, dt * 1.8);
   env.rain += (rainWanted - env.rain) * Math.min(1, dt * 2.2);
-  env.wind = 0.3 + env.rain * 0.7;
+  gust = Math.max(0, gust - dt * 0.8);
+  env.wind = 0.3 + env.rain * 0.7 + gust;
+  updateWeather(dt);
   env.dryMul = loc.dry;
   env.growMul = loc.grow;
 
-  // Fist drag: ease toward the target; when the fist opens, keep a little momentum.
+  // Fist drag: ease toward the target while the fist is closed (releaseDrag lets it go).
   if (field.camTarget !== null) {
     field.camX += (field.camTarget - field.camX) * Math.min(1, dt * 9);
-    const dragging = gestures && gestures.state.active === "drag";
-    if (!dragging) {
-      const recent = performance.now() / 1000 - field.dragAt < 0.15;
-      // Carry on from where the view is (it lags the fist a little), toward the fist's last spot.
-      const toGo = field.camTarget - field.camX;
-      field.camV = (recent ? Math.max(-1.5, Math.min(1.5, field.dragVel * 0.6)) : 0) + toGo * 3;
-      field.camTarget = null;
-    }
+    if (!(gestures && gestures.state.active === "drag")) releaseDrag();
   }
 
-  // Camera glide.
+  // Camera glide: the fling after a drag (or the arrow keys) slows to a stop.
   if (field.camV) {
     field.camX = clampCam(field.camX + field.camV * dt);
-    field.camV *= Math.pow(0.02, dt);
+    field.camV *= Math.pow(GLIDE_DECAY, dt);
     if (Math.abs(field.camV) < 0.01) field.camV = 0;
   }
 
   for (let i = 0; i < Math.ceil(SPEED); i++) simulate((dt * SPEED) / Math.ceil(SPEED));
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  creatures.update(dt);
+  helpers.update(dt);
   drawSky();
+  creatures.draw("sky");
   const dryness = drawGround();
+  creatures.draw("ground");
 
   const c = cursor();
   const hover = c.visible ? pickAt(c.x * W, c.y * H, 70) : null;
@@ -981,20 +1795,33 @@ function frame(nowMs) {
   // Back to front: grass and plants together.
   const plants = field.plants.slice().sort((a, b) => a.z - b.z);
   let gi = 0;
+  // Helpers walk among the plants, so they're drawn in the same back-to-front order.
+  const people = helpers.inside().sort((a, b) => a.z - b.z);
+  let hi = 0;
+  const signs = bedSigns().sort((a, b) => a.z - b.z);
+  let si = 0;
   for (const p of plants) {
     while (gi < grass.length && grass[gi].z <= p.z) drawGrassBlade(grass[gi++], dryness);
+    while (hi < people.length && people[hi].z <= p.z) helpers.draw(people[hi++]);
+    while (si < signs.length && signs[si].z <= p.z) drawBedSign(signs[si++].bed);
     const s = project(p.x, p.z);
     if (s.x < -s.unit || s.x > W + s.unit) continue;
     drawPlant(ctx, p, s.x, s.y, s.unit, env);
   }
+  while (hi < people.length) helpers.draw(people[hi++]);
+  while (si < signs.length) drawBedSign(signs[si++].bed);
   while (gi < grass.length) drawGrassBlade(grass[gi++], dryness);
 
+  creatures.draw("front");
   drawSeeds();
   drawRain();
   drawEffects(dt);
   drawGhosts(dt);
   drawCursor(c, hover);
   updateDwell(dt, c, hover);
+  updateInfoAway(dt, c, hover);
+  updateNudges(dt);
+  renderMeters();
   drawDwell(c);
   drawDebug();
   show.frame(dt, c);
@@ -1021,9 +1848,18 @@ function frame(nowMs) {
   requestAnimationFrame(frame);
 }
 
+const DEAD_SEEDLING_FOR = 10;   // seconds before a dead seedling crumbles away (faster in rain)
+const DEAD_PLANT_FOR = 30;      // ...and a dead grown plant
 function simulate(dt) {
   for (const p of field.plants) {
     if (p.cut) { p.cut.t += dt; continue; }
+    // Dead plants break down into the soil on their own: dried-up seedlings quickly, bigger
+    // plants after a while. (Cutting them is still faster, and helpers clear them too.)
+    if (p.dead) {
+      p.deadFor = (p.deadFor || 0) + dt * (1 + env.rain);
+      if (p.deadFor > (p.growth < 0.35 ? DEAD_SEEDLING_FOR : DEAD_PLANT_FOR)) { p.cut = { t: 0, dir: 0, crumble: true }; if (infoPlant === p) hideInfo(); }
+      continue;
+    }
     const ev = stepPlant(p, dt, env);
     const sp = SPECIES[p.species];
     if (ev === "ripe") toast(`${cap(a(sp.name.toLowerCase()))} is bearing fruit.`, "good");
@@ -1061,6 +1897,7 @@ function simulate(dt) {
   for (const s of landed) {
     const p = createPlant(s.species, s.x, Math.min(0.98, Math.max(0.1, s.z)), 0.0);
     p.water = 0.5;
+    if (s.by) p.by = s.by;
     field.plants.push(p);
   }
 }
@@ -1121,7 +1958,7 @@ function seedCardsHTML() {
       <span class="seed-swatch" style="background:${sp.fruit.ripe}"></span>
       <span class="seed-card-name">${sp.name}</span>
       <span class="seed-card-count" data-count="${c}"></span>
-      <kbd>${i + 1}</kbd>
+      <kbd>${(i + 1) % 10}</kbd>
     </button>`;
   }).join("");
 }
@@ -1442,9 +2279,22 @@ $("start-camera").addEventListener("click", async () => {
   });
   if (new URLSearchParams(location.search).has("debug")) window.humanNature = gestures;
   try {
-    const sunHint = () => toast("Make an O with your arms over your head, or put your hands on your head, to bring out the sun.");
+    const sunHint = () => toast("Make an O with your arms over your head, or spread your open hands up high like rays, to bring out the sun.");
     // The opening screen goes up right away; the models finish loading behind it.
-    if (SHOW) show.begin(gestures, { onPlaying: () => { hideInfo(); toast("Welcome to the ITP garden. Everyone who visits grows it together.", "good"); setTimeout(sunHint, 4500); }, onOpening: hideInfo, onGoodbye: hideInfo });
+    if (SHOW) show.begin(gestures, {
+      onRestart: restartGarden,
+      onPlaying: () => {
+        hideInfo();
+        toast("Welcome to the ITP garden. Make a T with your hands to see how to grow it.", "good");
+        setTimeout(sunHint, 4500);
+        // The visitor gets their own character, drawn in the cast's style from how they look.
+        // It marks what they plant, so everyone can see who planted what.
+        setVisitor(null);
+        setTimeout(() => { if (show.playing()) setVisitor(makeYouLook()); }, 1500);
+      },
+      onOpening: () => { hideInfo(); setVisitor(null); },
+      onGoodbye: () => { hideInfo(); setVisitor(null); },
+    });
     await gestures.start();
     if (!SHOW) sunHint();
   } catch (err) {
@@ -1461,6 +2311,207 @@ $("start-keys").addEventListener("click", () => {
   document.body.dataset.mode = "keys";
   toast("Hold O for the sun and R for rain.");
 });
+
+// ---------- gestures card (the time-out T, or G) ----------
+// A picture card of every gesture. It stays up for a while, or until the next T.
+// Opening it pauses the garden; closing it (another T, G, or after a while) carries on.
+const CONTROLS_FOR = 25;
+let controlsTimer = null;
+function toggleControls() {
+  if ($("controls").hidden) openControls();
+  else closeControls();
+}
+let controlsOpenedAt = 0;
+function openControls() {
+  controlsOpenedAt = performance.now();
+  if ($("controls").hidden) { sound.play("controls"); showPage(1, true); }
+  $("controls").hidden = false;
+  startCard($("controls"));
+  if (!paused) setPaused(true, "guide");
+  clearTimeout(controlsTimer);
+  controlsTimer = setTimeout(closeControls, CONTROLS_FOR * 1000);
+}
+function closeControls() {
+  clearTimeout(controlsTimer);
+  if (!$("controls").hidden) sound.play("resume");
+  $("controls").hidden = true;
+  stopCard();
+  if (paused && pausedBy === "guide") setPaused(false, "guide");
+}
+
+// ---------- the gestures card's pages ----------
+// The time-out card has four pages. Hold up 1 to 4 fingers (or click a tab) to switch.
+const tally = { picked: 0, helperPicked: 0, sown: 0, cut: 0, shooed: 0, prayers: 0, answered: 0, sunYou: 0, sunSky: 0, birdSeeds: 0, watered: 0, knocked: 0 };
+let page = 1;
+const PAGE_TITLES = { 1: "How to grow the garden", 2: "The garden today", 3: "Plants", 4: "Meet the helpers" };
+function showPage(n, quiet) {
+  if (!PAGE_TITLES[n]) return;
+  if (n !== page && !quiet) sound.play("select");
+  page = n;
+  $("controls-title").textContent = PAGE_TITLES[n];
+  for (const el of document.querySelectorAll(".controls-page")) el.hidden = Number(el.dataset.page) !== n;
+  for (const b of document.querySelectorAll(".controls-tabs button")) b.setAttribute("aria-current", String(Number(b.dataset.page) === n));
+  if (n === 2) renderStatsPage();
+  if (n === 3) renderPlantsPage();
+  if (n === 4) renderHelpersPage();
+  // Keep the card up while someone is reading it.
+  clearTimeout(controlsTimer);
+  controlsTimer = setTimeout(closeControls, CONTROLS_FOR * 1000);
+}
+for (const b of document.querySelectorAll(".controls-tabs button")) b.addEventListener("click", () => showPage(Number(b.dataset.page)));
+
+function renderStatsPage() {
+  const live = field.plants.filter((p) => !p.cut && !p.dead);
+  const secs = (t) => (t >= 60 ? `${Math.floor(t / 60)}m ${Math.round(t % 60)}s` : `${Math.round(t)}s`);
+  const rows = [
+    ["Fruit picked", `${tally.picked}`, tally.helperPicked ? `+ ${tally.helperPicked} by helpers` : ""],
+    ["Growing now", `${live.length}`, `${live.filter(isRipe).length} ripe`],
+    ["Seeds sown", `${tally.sown}`, tally.birdSeeds ? `+ ${tally.birdSeeds} from birds` : ""],
+    ["Plants cut", `${tally.cut}`, ""],
+    ["Bugs shooed", `${tally.shooed}`, ""],
+    ["Rain prayers answered", `${tally.answered}`, `of ${tally.prayers}`],
+    ["Sun: you", secs(tally.sunYou), `the sky did ${secs(tally.sunSky)}`],
+    ["Helpers watered", `${tally.watered}`, tally.knocked ? `${tally.knocked} blown over` : "plants"],
+  ];
+  $("page-stats").innerHTML = rows.map(([k, v, sub]) => `<div><dt>${k}</dt><dd>${v}${sub ? ` <small>${sub}</small>` : ""}</dd></div>`).join("");
+}
+
+function renderPlantsPage() {
+  const live = field.plants.filter((p) => !p.cut && !p.dead);
+  $("page-plants").innerHTML = [...CROPS, ...WILD, ...GIFTS].map((k) => {
+    const sp = SPECIES[k];
+    const n = live.filter((p) => p.species === k).length;
+    const found = !sp.wild || n > 0 || wildSeen.has(k);
+    return `<li class="${found ? "" : "locked"}">
+      <span class="swatch" style="background:${found ? sp.fruit.ripe : "#cfcabb"}"></span>
+      <strong>${found ? sp.name : "???"}</strong>
+      <em>${found ? FAMILIES[k] || "" : "A new plant group"}</em>
+      <em>${sp.gift ? (found ? "A helper's gift" : "A helper may bring it") : sp.wild ? (found ? "Brought by a bird" : "A bird may bring it") : "Plant with an OK sign"}${found ? ` · ${n} growing` : ""}</em>
+    </li>`;
+  }).join("");
+}
+
+function renderHelpersPage() {
+  const here = helpers.all().filter((h) => !h.gone && h.state !== "exit");
+  const list = $("page-helpers");
+  list.innerHTML = "";
+  const you = here.find((h) => h.you);
+  const entries = [];
+  if (you) entries.push({ look: you.look, shirt: you.shirt, pants: you.pants, label: "You", here: true });
+  const SH = ["#f2c84b", "#5b8fd9", "#e05a4f", "#6bb36b", "#a46ad6", "#f08a3c", "#3ab0a8", "#e47fae", "#8fc1e3"];
+  ROSTER.forEach((look, i) => {
+    const h = here.find((o) => o.look === look);
+    entries.push({ look, shirt: h ? h.shirt : SH[i % SH.length], pants: h ? h.pants : "#34507f", name: look.name, label: h ? "In the garden" : "", here: !!h });
+  });
+  for (const e of entries) {
+    const li = document.createElement("li");
+    if (e.here) li.className = "here";
+    const cv = document.createElement("canvas");
+    helpers.portrait(cv, e.look, e.shirt, e.pants);
+    li.append(cv);
+    if (e.name) { const b = document.createElement("strong"); b.textContent = e.name; li.append(b); }
+    if (e.label) { const em = document.createElement("em"); em.textContent = e.label; li.append(em); }
+    list.append(li);
+  }
+}
+
+// ---------- sun and water gauges, and nudges ----------
+// Heat builds while the sun is out and cools when it isn't; past the red line the garden
+// overheats and dries out fast. Rain on soaked ground builds a flood; past the red line the
+// plants are drowning and stop growing. The gauges show both, and a big message in the sky
+// says when it's enough (or too much), once each time.
+const HEAT_FILL = 22;   // seconds of full sun from cold to overheating
+const HEAT_KEEP = 8;    // seconds the warmth holds after the sun goes, before it starts to cool
+const HEAT_COOL = 70;   // then seconds from overheating to cold (slow: the ground keeps warm)
+let sunGoneFor = 0;
+const SOAK_FILL = 9;    // seconds of rain on soaked ground before it's drowning
+const SOAK_DRAIN = 14;
+const smooth = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+env.heat = 0;
+env.soak = 0;
+function avgWater() {
+  const live = field.plants.filter((p) => !p.cut && !p.dead);
+  return live.length ? live.reduce((a, p) => a + p.water, 0) / live.length : null;
+}
+function updateWeather(dt) {
+  const w = avgWater();
+  sunGoneFor = env.sun > 0.3 ? 0 : sunGoneFor + dt;
+  const cooling = sunGoneFor > HEAT_KEEP ? (1 - env.sun) / HEAT_COOL : 0;
+  env.heat = Math.max(0, Math.min(1, env.heat + dt * (env.sun / HEAT_FILL - cooling)));
+  const soaking = env.rain > 0.3 && (w === null || w > 0.9);
+  env.soak = Math.max(0, Math.min(1, env.soak + dt * (soaking ? env.rain / SOAK_FILL : -1 / SOAK_DRAIN)));
+  env.scorch = smooth(0.8, 1, env.heat);
+  env.drown = smooth(0.8, 1, env.soak);
+}
+
+const meterState = { sun: "", water: "" };
+for (const el of document.querySelectorAll(".gauge-icon")) el.innerHTML = ICONS[el.dataset.icon];
+function renderMeters() {
+  const w = avgWater() ?? Math.min(1, 0.5 + env.soak);
+  // Water: up to 80% is how wet the plants are; the last 20% (the red zone) is the flood.
+  const water = Math.min(0.8, w * 0.8) + env.soak * 0.2;
+  const sunLabel = env.heat > 0.8 ? "Overheating!" : env.heat < 0.15 ? "Needs sun" : "Warm";
+  const sunState = env.heat > 0.8 ? "danger" : env.heat < 0.15 ? "low" : "good";
+  const waterLabel = env.soak > 0.8 ? "Drowning!" : env.soak > 0.15 ? "Soaked" : w < 0.15 ? "Thirsty" : w > 0.9 ? "Just right" : "Good";
+  const waterState = env.soak > 0.8 ? "danger" : w < 0.15 ? "low" : "good";
+  $("meter-sun-fill").style.width = `${(env.heat * 100).toFixed(1)}%`;
+  $("meter-water-fill").style.width = `${(water * 100).toFixed(1)}%`;
+  if (meterState.sun !== sunLabel) { meterState.sun = sunLabel; $("meter-sun-label").textContent = sunLabel; $("meter-sun").dataset.state = sunState; }
+  if (meterState.water !== waterLabel) { meterState.water = waterLabel; $("meter-water-label").textContent = waterLabel; $("meter-water").dataset.state = waterState; }
+}
+
+const nudges = { rainDone: false, sunDone: false, thirsty: false, hot: false, drown: false, cooldown: 0 };
+function nudge(icon, title, sub, tone = "good") {
+  const el = $("nudge");
+  $("nudge-icon").innerHTML = ICONS[icon];
+  $("nudge-title").textContent = title;
+  $("nudge-sub").textContent = sub;
+  el.dataset.tone = tone;
+  el.classList.remove("show");
+  void el.offsetWidth;
+  el.classList.add("show");
+  nudges.cooldown = 6;
+}
+function updateNudges(dt) {
+  nudges.cooldown = Math.max(0, nudges.cooldown - dt);
+  if (!show.playing()) return;
+  const w = avgWater();
+  const live = field.plants.filter((p) => !p.cut && !p.dead);
+  const crops = live.filter((p) => SPECIES[p.species].kind !== "weed" && !p.barren && !p.spent);
+  const sunNothingLeft = crops.length > 0 && crops.every((p) => p.growth >= 1 && p.fruit >= 1);
+  if (nudges.cooldown <= 0) {
+    if (env.soak > 0.85 && !nudges.drown) {
+      nudges.drown = true;
+      nudge("drown", "The garden is drowning", "Too much rain! Stop praying and bring out the sun.", "bad");
+    } else if (env.heat > 0.85 && !nudges.hot) {
+      nudges.hot = true;
+      nudge("hot", "The garden is overheating", "Too much sun! Lower your hands, or pray for rain to cool it down.", "bad");
+    } else if (env.rain > 0.5 && w !== null && w > 0.9 && !nudges.rainDone) {
+      nudges.rainDone = true;
+      nudge("drop", "That's enough rain", "The garden is soaked. Bring out the sun to help it grow.");
+    } else if (env.sun > 0.5 && sunNothingLeft && !nudges.sunDone) {
+      nudges.sunDone = true;
+      nudge("sun", "That's enough sun", "Everything is ripe. Point at a plant to pick its fruit.");
+    } else if (env.sun > 0.5 && w !== null && w < 0.2 && !nudges.thirsty) {
+      nudges.thirsty = true;
+      nudge("wilt", "The plants are thirsty", "The sun has dried them out. Pray for rain.", "bad");
+    }
+  }
+  if (w === null || w < 0.7) nudges.rainDone = false;
+  if (!sunNothingLeft) nudges.sunDone = false;
+  if (w === null || w > 0.45) nudges.thirsty = false;
+  if (env.heat < 0.5) nudges.hot = false;
+  if (env.soak < 0.4) nudges.drown = false;
+}
+
+// Show operator: Shift+R clears the shared garden back to bare ground.
+function restartGarden() {
+  if (!confirm("Clear the whole ITP garden and start again from bare ground?")) return;
+  newLandField();
+  hideInfo();
+  save();
+  toast("Bare ground again. Sow something.");
+}
 
 $("new-field").addEventListener("click", () => {
   if (!confirm(`Clear ${loc.name} and start it again? Your coins, seeds and fruit stay.`)) return;

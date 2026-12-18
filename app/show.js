@@ -1,10 +1,12 @@
-// Winter Show mode (open the app with ?show). One collective garden that every visitor
+// Winter Show mode: the default (add ?classic to the address for the old single-player game,
+// with its intro, market and farms). One collective garden that every visitor
 // tends in turn. Each visit:
 //   opening  the camera turns you into a plant person; hold still and your portrait is taken
 //   playing  you tend the shared garden; what you pick and the seeds you get back are yours
 //   goodbye  your portrait and harvest, a QR code to take them home, or an email link
 // The visit ends with the "I'm done" button (hover on it or click it), or by itself when
-// nobody has been in view for a while. Operator keys: E ends the visit, N goes to the next person.
+// nobody has been in view for a while. Operator keys: E ends the visit, N goes to the next person,
+// Shift+R clears the garden back to bare ground.
 
 import { createPlantFilter } from "./opening.js";
 import { createCharacter, newLook } from "./character.js";
@@ -12,7 +14,8 @@ import { paint, geminiKey } from "./paint.js";
 import { SPECIES } from "./plants.js";
 import { FRUIT_NAMES } from "./farm.js";
 
-export const SHOW = new URLSearchParams(location.search).has("show");
+export const SHOW = !new URLSearchParams(location.search).has("classic");
+if (SHOW) document.body.dataset.show = "true";
 
 const $ = (id) => document.getElementById(id);
 const cfg = () => window.showConfig || {};
@@ -322,7 +325,8 @@ export async function begin(g, h = {}) {
   window.addEventListener("keydown", (e) => {
     if (e.target.closest?.("input")) return;
     const k = e.key.toLowerCase();
-    if (k === "e" && stage === "playing") toGoodbye();
+    if (e.key === "R" && e.shiftKey) hooks.onRestart?.();
+    else if (k === "e" && stage === "playing") toGoodbye();
     else if (k === "n") toOpening();
     else if (k === " " && stage === "opening") { seenFor = 3; }
   });

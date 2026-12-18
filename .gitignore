@@ -5,3 +5,9 @@ node_modules/
 tools/gemini-test/
 tools/.gemini-key
 tools/gemini-art/
+
+# Source art with classmates' photos, names and emails: never commit
+SVG/
+
+# The garden saved by npm run dev (local only)
+saves/
