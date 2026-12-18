@@ -34,6 +34,12 @@ Version 1.4.0 · updated 2026-12-18
 - [x] Two thumbs up ends a visit; garden titles (Top Harvester of the day, Seed Sower, Rain Maker, Sun Bringer, Bug Shooer, Weed Warrior, Garden Visitor) with the visitor's cartoon on the goodbye screen
 - [x] Welcome: the gesture guide opens for 10 s for each new visitor
 - [x] QR codes go to six-hq.com/human-nature (goodbye, corner, time-out card); Space on the opening skips in when nobody is seen
+- [x] Opening screen: window onto the garden from ITP's 4th floor at 370 Jay St (drawn room, sky, clouds, rooftops, trees); "Welcome to the ITP digi-garden" sign
+- [x] Hand lock: two thumbs up starts tracking only that person's hands and body; two thumbs up again ends the visit
+- [x] 370 Jay St building past the left fence with lobby doors helpers use; Brooklyn skyline behind the show garden; right fence corner closed
+- [x] Two-way street past the right fence (cabs, cars, B57 bus, crosswalk, car sounds, headlights in rain)
+- [x] Head editor (`app/head-fit.html` → `characters/head-fit.json`, saved via `POST /api/head-fit`); Sammy fitted all 17 front heads; walking left/right mirrors the whole figure
+- [x] Earring removed from DJ's and Tianyi's head art (only Sammy has it)
 - [x] Live stylized feed tested and dropped: rt-lcm SD-Turbo on the M1 Max was laggy and off-style; island-look filter also rejected; all downloads removed
 
 ## In progress / blocked on accounts
@@ -41,7 +47,8 @@ Version 1.4.0 · updated 2026-12-18
 - [ ] EmailJS IDs — blocks email option
 - [ ] Gemini billing — blocks painted portraits (free tier has 0 image quota)
 - [ ] Restart `npm run dev` so the disk-save server is running (the old `npx serve` doesn't save)
-- [ ] Live-camera test: fan gust, 1–4 finger pages (new counting), two thumbs up, visitor badge colours, pointing at the bottom of the screen
+- [ ] Live-camera test: fan gust, 1–4 finger pages (new counting), two thumbs up + hand lock with a crowd (`maxHands` 4 performance), visitor badge colours, pointing at the bottom of the screen
+- [ ] Decide: Firebase cloud copy of the ITP garden now or after the show (enables a view-only ITP field later and saving visits to claim)
 - [ ] Pick a plant-card variation (canvas A–E) and build it
 - [ ] Build the take-home page at six-hq.com/human-nature (`?v=<visit id>`: portrait, title, harvest, contact)
 - [ ] Live-camera gesture test with real people — especially the new pose classifier; tune thresholds at the top of `app/gestures.js` from the `D` numbers

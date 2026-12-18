@@ -8,7 +8,7 @@
 - Try `?show&mirror=character` on the real camera; decide if it becomes the show default
 - Delete visitor photos/visits from Firestore after the show
 - Restart `npm run dev` on the show laptop so the garden saves to disk
-- Real-camera check of the fan gust, finger-count pages (new counting), two thumbs up, visitor badge and bottom-of-screen pointing
+- Real-camera check of the fan gust, finger-count pages (new counting), two thumbs up and the hand lock with people behind, visitor badge and bottom-of-screen pointing
 - Choose a plant-card variation from the canvas (A–E) and build it
 - Gesture pictures: put a Gemini key in `tools/.gemini-key`, run `node tools/gemini-art.mjs hands`, review on the card (G); rerun single ones (`hands sun rain`) until they're right
 
@@ -24,3 +24,5 @@
 - Short animated clip of the painted portrait (Veo) as a take-home extra
 - More plant families (e.g. legumes: beans and peas) and a family collection page
 - Helpers plant gifts and wild seeds into the matching family bed
+- After the show: visitors keep their own garden (with fruit and seeds they harvested) and can always visit the ITP garden as a field; first step a view-only ITP garden in the classic game, from a Firebase copy
+- Back-of-head art for the other 14 helpers (only Jenn, DJ, Ray and Tianyi have it)

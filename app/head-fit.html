@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Head fit · Human Nature</title>
+<style>
+  :root { --ink: #24301f; --paper: #f7f4ea; --card: #fffdf6; --line: #d9d3c2; --accent: #e8b84a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 system-ui, sans-serif; color: var(--ink); background: var(--paper); }
+  header { padding: 18px 24px 6px; }
+  h1 { margin: 0; font-size: 22px; }
+  header p { margin: 4px 0 0; color: #5b6152; max-width: 70ch; }
+  main { display: grid; grid-template-columns: minmax(300px, 440px) 1fr; gap: 24px; padding: 16px 24px 32px; align-items: start; }
+  .cast { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+  .cast button { border: 2px solid transparent; background: var(--card); border-radius: 14px; padding: 6px 4px 8px; cursor: pointer; font: inherit; color: inherit; position: relative; }
+  .cast button[aria-pressed="true"] { border-color: var(--accent); }
+  .cast button.changed::after { content: ""; position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: #3a8a4a; }
+  .cast canvas { width: 72px; height: 88px; display: block; margin: 0 auto 2px; }
+  .cast span { font-size: 13px; font-weight: 600; }
+  .editor { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+  .stage { background: var(--card); border-radius: 20px; padding: 12px; text-align: center; }
+  .stage canvas { width: 360px; height: 440px; display: block; cursor: grab; touch-action: none; background:
+    linear-gradient(90deg, transparent calc(50% - 0.5px), #0001 calc(50% - 0.5px), #0001 calc(50% + 0.5px), transparent calc(50% + 0.5px)); }
+  .stage canvas.drag { cursor: grabbing; }
+  .stage small { color: #6b705f; }
+  .panel { display: grid; gap: 14px; min-width: 260px; }
+  .panel h2 { margin: 0; font-size: 26px; }
+  label { display: grid; gap: 4px; font-weight: 600; }
+  label.check { display: flex; gap: 8px; align-items: center; }
+  input[type="range"] { width: 100%; }
+  .nums { font-variant-numeric: tabular-nums; color: #5b6152; font-weight: 400; }
+  .walks { display: flex; gap: 10px; }
+  .walks figure { margin: 0; background: var(--card); border-radius: 14px; padding: 6px; text-align: center; font-size: 12px; color: #6b705f; }
+  .walks canvas { width: 108px; height: 132px; display: block; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  button.btn { font: inherit; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 8px 16px; cursor: pointer; color: inherit; }
+  button.btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 600; }
+  #status { min-height: 1.4em; color: #3a6a3a; }
+  #status.bad { color: #a0402a; }
+  kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Head fit</h1>
+  <p>Pick a helper, then drag their head where it belongs on the body. <kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> nudge it (hold <kbd>Shift</kbd> for bigger steps). <b>Flip</b> mirrors the head in place. In the garden the whole helper, head and all, is this picture or its mirror image, so they always face the way they walk. Press <b>Save</b> when you're done.</p>
+</header>
+<main>
+  <div class="cast" id="cast"></div>
+  <div class="editor">
+    <div class="stage">
+      <canvas id="big"></canvas>
+      <small>Standing, as on the helpers page · drag the head</small>
+    </div>
+    <div class="panel">
+      <h2 id="name">–</h2>
+      <label>Size <span class="nums" id="size-val"></span>
+        <input type="range" id="size" min="0.5" max="1.6" step="0.01">
+      </label>
+      <label class="check"><input type="checkbox" id="flip"> Flip the head (mirror it in place)</label>
+      <div class="nums" id="pos"></div>
+      <div class="row">
+        <button class="btn" id="reset" type="button">Reset this head</button>
+        <button class="btn" id="reset-all" type="button">Reset everyone</button>
+      </div>
+      <div>
+        <div style="font-weight:600;margin-bottom:6px">In the garden (walking)</div>
+        <div class="walks">
+          <figure><canvas id="walk-l"></canvas>going left</figure>
+          <figure><canvas id="walk-r"></canvas>going right</figure>
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn primary" id="save" type="button">Save</button>
+      </div>
+      <div id="status"></div>
+    </div>
+  </div>
+</main>
+<script type="module">
+import { createHelpers, ROSTER, setHeadFit } from "./helpers.js";
+
+const $ = (id) => document.getElementById(id);
+const scratch = document.createElement("canvas");
+const H = createHelpers({ ctx: scratch.getContext("2d"), project: () => ({ x: 0, y: 0, unit: 1 }), plants: () => [], camX: () => 0, env: {} });
+
+const SHIRT = "#6bb36b", PANTS = "#34507f";
+let fit = {};
+try { const r = await fetch("characters/head-fit.json", { cache: "no-cache" }); if (r.ok) fit = await r.json(); } catch {}
+let saved = JSON.stringify(fit);
+let sel = ROSTER.find((l) => l.name === "Sammy") || ROSTER[0];
+const key = (look) => look.name.toLowerCase();
+const get = (look) => ({ x: 0, y: 0, size: 1, flip: false, ...(fit[key(look)] || {}) });
+const isDefault = (f) => !f.x && !f.y && f.size === 1 && !f.flip;
+function put(look, f) {
+  f.x = Math.round(f.x * 1000) / 1000;
+  f.y = Math.round(f.y * 1000) / 1000;
+  if (isDefault(f)) delete fit[key(look)]; else fit[key(look)] = f;
+  setHeadFit(fit);
+  draw();
+}
+
+// The cast list.
+const tiles = new Map();
+for (const look of ROSTER) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.innerHTML = `<canvas></canvas><span>${look.name}</span>`;
+  b.addEventListener("click", () => { sel = look; draw(); });
+  $("cast").appendChild(b);
+  tiles.set(look, b);
+}
+
+function draw() {
+  setHeadFit(fit);
+  for (const [look, b] of tiles) {
+    H.portrait(b.querySelector("canvas"), look, SHIRT, PANTS, { zoom: 0.8 });
+    b.setAttribute("aria-pressed", look === sel);
+    b.classList.toggle("changed", !!fit[key(look)]);
+  }
+  H.portrait($("big"), sel, SHIRT, PANTS, { zoom: 2 });
+  H.portrait($("walk-l"), sel, SHIRT, PANTS, { zoom: 0.6, dir: -1 });
+  H.portrait($("walk-r"), sel, SHIRT, PANTS, { zoom: 0.6, dir: 1 });
+  const f = get(sel);
+  $("name").textContent = sel.name;
+  $("size").value = f.size;
+  $("size-val").textContent = `${Math.round(f.size * 100)}%`;
+  $("flip").checked = f.flip;
+  $("pos").textContent = `Moved ${f.x >= 0 ? "+" : ""}${f.x.toFixed(2)} across, ${f.y >= 0 ? "+" : ""}${f.y.toFixed(2)} down (head widths ÷ 1.5)`;
+  const dirty = JSON.stringify(fit) !== saved;
+  $("save").textContent = dirty ? "Save" : "Saved";
+}
+
+// Drag the head on the big picture. The portrait's head radius is 19 px at zoom 1, and the big
+// canvas shows it at 4× (360 CSS px for a 90 px portrait).
+const PX_PER_R = 19 * 4;
+let drag = null;
+$("big").addEventListener("pointerdown", (e) => {
+  const f = get(sel);
+  drag = { x0: e.clientX, y0: e.clientY, fx: f.x, fy: f.y };
+  $("big").setPointerCapture(e.pointerId);
+  $("big").classList.add("drag");
+});
+$("big").addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  const f = get(sel);
+  f.x = drag.fx + (e.clientX - drag.x0) / PX_PER_R;
+  f.y = drag.fy + (e.clientY - drag.y0) / PX_PER_R;
+  put(sel, f);
+});
+const endDrag = () => { drag = null; $("big").classList.remove("drag"); };
+$("big").addEventListener("pointerup", endDrag);
+$("big").addEventListener("pointercancel", endDrag);
+
+window.addEventListener("keydown", (e) => {
+  const step = e.shiftKey ? 0.1 : 0.02;
+  const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+  if (!d || e.target.matches("input[type=range]")) return;
+  e.preventDefault();
+  const f = get(sel);
+  f.x += d[0]; f.y += d[1];
+  put(sel, f);
+});
+$("size").addEventListener("input", () => { const f = get(sel); f.size = Number($("size").value); put(sel, f); });
+$("flip").addEventListener("change", () => { const f = get(sel); f.flip = $("flip").checked; put(sel, f); });
+$("reset").addEventListener("click", () => { delete fit[key(sel)]; draw(); });
+$("reset-all").addEventListener("click", () => { if (confirm("Put every head back to the art as drawn?")) { fit = {}; draw(); } });
+
+$("save").addEventListener("click", async () => {
+  const body = JSON.stringify(fit);
+  const st = $("status");
+  st.className = "";
+  try {
+    const r = await fetch("/api/head-fit", { method: "POST", headers: { "Content-Type": "application/json" }, body });
+    if (!r.ok) throw new Error(r.status);
+    saved = body;
+    st.textContent = "Saved. Reload the game to see it.";
+  } catch {
+    // An older server without the save route: hand over the file instead.
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(fit, null, 1) + "\n"], { type: "application/json" }));
+    a.download = "head-fit.json";
+    a.click();
+    st.className = "bad";
+    st.textContent = "Couldn't save here (restart npm run dev to turn saving on). Downloaded head-fit.json instead: put it in app/characters/.";
+  }
+  draw();
+});
+window.addEventListener("beforeunload", (e) => { if (JSON.stringify(fit) !== saved) e.preventDefault(); });
+
+// The head pictures load in the background: redraw as they arrive.
+draw();
+let n = 0;
+const t = setInterval(() => { draw(); if (++n > 12) clearInterval(t); }, 250);
+</script>
+</body>
+</html>

@@ -27,7 +27,7 @@ export const ROSTER = [
   { name: "Ping", face: "#5aa8f0", hair: "#0d0d0d", style: "long" },
   { name: "Sammy", face: "#e8402e", hair: "#151515", style: "bigcap", cap: "#f9d3de", beard: true, earring: true },
   { name: "Ray", face: "#5aa0f0", hair: "#0d0d0d", style: "long", cap: "#0d0d0d" },
-  { name: "DJ", face: "#c4a060", hair: "#151515", style: "long", glasses: true, earring: true },
+  { name: "DJ", face: "#c4a060", hair: "#151515", style: "long", glasses: true },
   { name: "Fatma", face: "#e8602a", hair: "#2a1a0e", style: "curly", glasses: "white" },
   { name: "Chris", face: "#5aaee8", hair: "#151a18", style: "short", spiky: true },
   { name: "Queenie", face: "#3a7a1e", hair: "#0d0d0d", style: "long" },
@@ -35,7 +35,7 @@ export const ROSTER = [
   { name: "Sophia", face: "#ecc0e8", hair: "#6b4423", style: "curly" },
   { name: "Jenn", face: "#d84a2a", hair: "#f0a030", style: "long" },
   { name: "Luna", face: "#e87a4a", hair: "#0d0d0d", style: "long" },
-  { name: "Tianyi", face: "#6a70c0", hair: "#151515", style: "round", earring: true },
+  { name: "Tianyi", face: "#6a70c0", hair: "#151515", style: "round" },
   { name: "Nikki", face: "#9b30e8", hair: "#f0b040", style: "long", roots: "#6b4020" },
 ];
 // The cast's real heads, from Sammy's Illustrator art (app/characters/*.svg, three-quarter view
@@ -49,6 +49,16 @@ const BACKS = {};
 for (const k of Object.keys(HEAD_META)) HEADS[k] = loadPic(`characters/${k}.svg`);
 for (const k of Object.keys(BACK_META)) BACKS[k] = loadPic(`characters/${k}-back.svg`);
 const FACE_W = 72;   // the face shape's width in the art, drawn 1.5 head radii wide
+// How each head sits on its body, set by hand in head-fit.html and saved to
+// characters/head-fit.json: { sammy: { x, y, size, flip }, ... }. x and y move the head in head
+// radii, size scales it, flip mirrors the art across its own middle. A flipped head looks left
+// in the standing portraits (helpers page, goodbye card); in the garden the whole figure, head
+// fit included, is that portrait walking left, and its mirror image walking right.
+// Missing: the art as drawn.
+let HEAD_FIT = {};
+fetch("characters/head-fit.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : {})).then((f) => { HEAD_FIT = f || {}; }).catch(() => {});
+export function setHeadFit(fit) { HEAD_FIT = fit || {}; }
+const headFlipped = (look) => !!(look.name && HEAD_FIT[look.name.toLowerCase()] && HEAD_FIT[look.name.toLowerCase()].flip);
 
 const SHIRTS = ["#f2c84b", "#5b8fd9", "#e05a4f", "#6bb36b", "#a46ad6", "#f08a3c", "#3ab0a8", "#f4f1ea", "#e47fae", "#8fc1e3"];
 const PANTS = ["#34507f", "#b89a6a", "#3a3a3a", "#5b6b3a", "#7a4f3a", "#4a6fa5"];
@@ -72,6 +82,10 @@ export function createHelpers(api) {
   let sliding = false;
   const slide = { show: 0, z: 0.5, x0: () => G() - 0.5, x1: () => G() + 0.45 };
   const gate = { open: 0 };
+  // 370 Jay's front doors (api.doorX, past the left fence): helpers come out of them and go
+  // back in. They swing open while someone is close.
+  const door = { open: 0 };
+  const D = () => api.doorX ?? G() - 2;
   const G = () => api.gateX;
   const inUse = () => new Set(helpers.map((h) => h.look));
 
@@ -88,8 +102,8 @@ export function createHelpers(api) {
       umbrellaColor: pick(UMBRELLAS),
       canColor: pick(CANS),
       umbrella: 0,
-      // Start outside, along the back fence, off to one side of the gate.
-      x: G() + side * rnd(1.4, 1.9), z: 0, dir: -side,
+      // Start at 370 Jay's doors (ITP's building) and walk along the back fence to the gate.
+      x: D(), z: 0, dir: 1, fromDoor: true,
       state: "approach",       // approach → enter → inside → leave → exit
       stay: rnd(35, 60),
       walk: Math.random() * 6, task: null, wait: 0, act: 0, wave: 0, sit: 0,
@@ -177,7 +191,8 @@ export function createHelpers(api) {
         if (d < 0.012) { h.x = tx; h.z = tz; h.away = false; return true; }
         h.x += (dx / d) * speed * dt;
         h.z += (dz / d) * speed * dt * 0.7;
-        if (Math.abs(dx) > 0.004) h.dir = dx > 0 ? 1 : -1;
+        // Face the way they're walking: the head art flips to look left or right.
+        if (Math.abs(dx) > 0.0005) h.dir = dx > 0 ? 1 : -1;
         // Walking mostly away from us (toward the back fence): show the back of the head.
         h.away = dz < 0 && Math.abs(dz) * 1.5 > Math.abs(dx);
         h.walk += dt * 9;
@@ -233,8 +248,8 @@ export function createHelpers(api) {
       }
       if (h.state === "exit") {
         if (h.z > 0.001) { walkTo(G(), 0, 0.12, true); continue; }
-        const away = h.awaySide ??= Math.random() < 0.5 ? -1 : 1;
-        if (walkTo(G() + away * 2.2, 0, 0.28)) h.gone = true;
+        // Back along the fence to 370 Jay, and in through its doors.
+        if (walkTo(D(), 0, 0.28)) h.gone = true;
         continue;
       }
 
@@ -332,6 +347,8 @@ export function createHelpers(api) {
     }
     for (let i = helpers.length - 1; i >= 0; i--) if (helpers[i].gone) helpers.splice(i, 1);
     gate.open += ((nearGate ? 1 : 0) - gate.open) * Math.min(1, dt * 3);
+    const nearDoor = helpers.some((h) => !h.gone && h.z < 0.05 && Math.abs(h.x - D()) < 0.14 && (h.state === "approach" || h.state === "exit"));
+    door.open += ((nearDoor ? 1 : 0) - door.open) * Math.min(1, dt * 4);
   }
 
   // ---------- drawing, in the card's style ----------
@@ -417,10 +434,15 @@ export function createHelpers(api) {
     const img = useBack ? BACKS[key] : key && HEADS[key];
     if (img && img.complete && img.naturalWidth) {
       const [w, h, cx, cy] = useBack ? BACK_META[key] : HEAD_META[key];
-      const k = (1.5 * r) / FACE_W;
+      const fit = (!useBack && HEAD_FIT[key]) || {};
+      const k = ((1.5 * r) / FACE_W) * (fit.size || 1);
+      // The face always looks the way they're going (d). A flipped head is the art mirrored
+      // across its own middle, so its place on the body mirrors too: e is the side it sits on.
+      const e = fit.flip ? -d : d;
       ctx.save();
+      ctx.translate(e * ((fit.x || 0) * r + (w / 2 - cx) * k), (fit.y || 0) * r);
       ctx.scale(d * k, k);
-      ctx.drawImage(img, -cx, -cy, w, h);
+      ctx.drawImage(img, -w / 2, -cy, w, h);
       ctx.restore();
       return;
     }
@@ -632,6 +654,10 @@ export function createHelpers(api) {
     const p = at || api.project(h.x, h.z);
     const s = p.unit * 0.1;            // head radius
     const d = h.dir;
+    // The body's look (which leg and arm are in front) goes with the head: a flipped head was
+    // fitted in head-fit.html onto the body as drawn facing right, so the whole figure is that
+    // picture walking left and its mirror image walking right. Hands still reach the way they go.
+    const bd = headFlipped(h.look) ? -d : d;
     const moving = (!h.sit && !(h.down > 0.05) && h.act <= 0 && (h.state !== "inside" || (h.task && h.wait <= 0))) || Math.abs(h.push) > 0.05;
     const step = moving ? Math.sin(h.walk) : 0;
     const seated = Math.max(h.sit, h.down);
@@ -668,7 +694,7 @@ export function createHelpers(api) {
     ctx.lineWidth = s * 0.42;
     for (const near of [false, true]) {
       ctx.strokeStyle = near ? h.pants : shade(h.pants, 0.72);
-      const hipX = (near ? 1 : -1) * d * s * 0.15;
+      const hipX = (near ? 1 : -1) * bd * s * 0.15;
       const foot = (near ? swing : -swing) * d * s * 0.5;
       ctx.beginPath();
       if (seated > 0.5) {
@@ -716,7 +742,7 @@ export function createHelpers(api) {
       ctx.fill();
     };
     // The far arm behind the body (darker), the near arm in front.
-    limb(-d, shade(h.shirt, 0.78), shade(h.look.face, 0.8));
+    limb(-bd, shade(h.shirt, 0.78), shade(h.look.face, 0.8));
     // Body: the card's rounded shape, in their shirt colour.
     ctx.fillStyle = h.shirt;
     ctx.beginPath();
@@ -725,7 +751,7 @@ export function createHelpers(api) {
     ctx.quadraticCurveTo(s * 1.0, -s * 2.9, s * 0.85, -s * 1.1);
     ctx.quadraticCurveTo(0, -s * 0.85, -s * 0.85, -s * 1.1);
     ctx.fill();
-    limb(d, h.shirt, h.look.face);
+    limb(bd, h.shirt, h.look.face);
     const near = hands[d];
     if (h.task && h.task.kind === "water") canAt(h, s, near.hx, near.hy, d, acting);
     if (acting && h.task && h.task.kind === "pick") {
@@ -743,14 +769,14 @@ export function createHelpers(api) {
   }
 
   // A standing portrait on its own small canvas (for the gestures card's helpers page).
-  function portrait(cv, look, shirt, pants) {
-    const dpr = 2;
+  function portrait(cv, look, shirt, pants, opts = {}) {
+    const dpr = 2 * (opts.zoom || 1);
     cv.width = 90 * dpr;
     cv.height = 110 * dpr;
     const saved = ctx;
     ctx = cv.getContext("2d");
     ctx.scale(dpr, dpr);
-    const fake = { look, shirt, pants, dir: 1, x: 0, z: 0, sit: 0, down: 0, act: 0, wave: 0, lean: 0, push: 0, umbrella: 0, walk: 0, state: "inside", task: null, wait: 1, fallDir: 1 };
+    const fake = { look, shirt, pants, x: 0, z: 0, sit: 0, down: 0, act: 0, wave: 0, lean: 0, push: 0, umbrella: 0, walk: 0, state: "inside", task: null, wait: 1, fallDir: 1, away: !!opts.away, dir: opts.dir || (headFlipped(look) ? -1 : 1) };
     drawHelper(fake, { x: 45, y: 106, unit: 190 });
     ctx = saved;
   }
@@ -866,6 +892,7 @@ export function createHelpers(api) {
       });
     },
     gate,
+    door,
     // Inside the fence: drawn among the plants by depth.
     inside: () => helpers.filter((h) => h.state !== "approach" && !(h.state === "exit" && h.z <= 0.001)),
     // Outside the fence (walking to or from the gate): drawn behind the fence.

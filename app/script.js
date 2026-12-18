@@ -622,8 +622,9 @@ function onGesture(type, data) {
   }
 }
 
-// The left end goes a little further, so 370 Jay (past the left fence) comes into view.
-const clampCam = (x) => Math.max(0.4, Math.min(WORLD - 0.55, x));
+// Both ends go a little further, so 370 Jay (past the left fence) and the street (past the
+// right one) come into view.
+const clampCam = (x) => Math.max(0.4, Math.min(WORLD - 0.2, x));
 
 // Letting go of a fist drag: the hand no longer steers. The view carries on at the speed the
 // fist was moving just before it opened, and slows to a stop. A fist that had stopped moving
@@ -866,6 +867,7 @@ function drawGround() {
     ctx.stroke();
   }
   drawJayStreet();
+  drawStreet();
   drawBeds();
   for (const h of helpers.outside()) helpers.draw(h);
   drawFence();
@@ -1071,11 +1073,26 @@ function drawJayStreet() {
       ctx.strokeRect(wx, fy + fh * 0.22, cw * 0.56, fh * 0.58);
     }
   }
-  // Doors.
-  ctx.fillStyle = "#4b5a44";
+  // Front doors, centred on JAY_X (where helpers come and go). Two glass doors that swing
+  // open, showing the warm lobby, while a helper passes through.
+  const dw = w * 0.24, dh = h * 0.075;
+  const dx = project(JAY_X, 0).x - dw / 2, dy = base - dh;
+  const open = helpers.door ? helpers.door.open : 0;
   ctx.lineWidth = lw;
-  ctx.fillRect(x + w * 0.38, base - h * 0.075, w * 0.24, h * 0.075);
-  ctx.strokeRect(x + w * 0.38, base - h * 0.075, w * 0.24, h * 0.075);
+  ctx.fillStyle = mix("#3e4a38", "#ffe2a0", open);
+  ctx.fillRect(dx, dy, dw, dh);
+  ctx.strokeRect(dx, dy, dw, dh);
+  // Each leaf narrows as it swings in.
+  const leaf = (dw / 2) * (1 - 0.8 * open);
+  ctx.fillStyle = mix("#6f8792", "#5b6e77", env.rain * 0.4);
+  ctx.fillRect(dx, dy, leaf, dh);
+  ctx.strokeRect(dx, dy, leaf, dh);
+  ctx.fillRect(dx + dw - leaf, dy, leaf, dh);
+  ctx.strokeRect(dx + dw - leaf, dy, leaf, dh);
+  // An awning over the doors.
+  ctx.fillStyle = "#3f5a33";
+  ctx.fillRect(dx - dw * 0.12, dy - dh * 0.22, dw * 1.24, dh * 0.18);
+  ctx.strokeRect(dx - dw * 0.12, dy - dh * 0.22, dw * 1.24, dh * 0.18);
   // A small tag on the lit floor.
   const fs = Math.max(11, Math.round(w * 0.07));
   ctx.font = `700 ${fs}px Inter, system-ui, sans-serif`;
@@ -1092,8 +1109,160 @@ function drawJayStreet() {
   ctx.fillText(label, tx + fs / 2, itpY + 1);
   ctx.font = `600 ${Math.round(fs * 0.85)}px Inter, system-ui, sans-serif`;
   ctx.textAlign = "center";
-  ctx.fillText("370 JAY", x + w / 2, base - h * 0.105);
+  ctx.fillText("370 JAY", x + w / 2, base - h * 0.13);
   ctx.restore();
+}
+
+// Past the right fence: a sidewalk and a two-way street running from the horizon toward you.
+// Cars in the near lane come straight at you, grow, and sweep off the bottom of the screen;
+// cars in the far lane drive away into the distance. Mostly yellow cabs, now and then a city
+// bus (370 Jay was the transit authority's headquarters). Headlights on in the rain.
+const ST = { walk0: WORLD + 0.05, road0: WORLD + 0.17, road1: WORLD + 0.85, walk1: WORLD + 0.98 };
+const LANE_TOWARD = WORLD + 0.34;   // drivers keep right, so oncoming traffic is on the left
+const LANE_AWAY = WORLD + 0.68;
+const cars = [];
+let carClock = 0, nextCar = 2, carLast = 0;
+function stepCars() {
+  const now = performance.now() / 1000;
+  const dt = Math.min(0.1, carLast ? now - carLast : 0);
+  carLast = now;
+  if (paused) return;
+  carClock += dt;
+  if (carClock > nextCar) {
+    carClock = 0;
+    nextCar = 3.5 + Math.random() * 6;
+    const toward = Math.random() < 0.55;
+    const bus = Math.random() < 0.15;
+    cars.push({ toward, bus, z: toward ? -0.05 : 1.3, speed: (bus ? 0.08 : 0.11) + Math.random() * 0.04, honked: false, whooshed: false,
+      color: bus ? "#2f6fb5" : Math.random() < 0.75 ? "#f5c518" : ["#e05a4f", "#f4f1ea", "#5b8fd9", "#3a3f44"][Math.floor(Math.random() * 4)] });
+  }
+  for (const c of cars) {
+    c.z += (c.toward ? 1 : -1) * c.speed * dt;
+    // A car about to sweep past you: a whoosh, and now and then a honk, if you can see it.
+    if (c.toward && !c.whooshed && c.z > 0.92 && project(LANE_TOWARD, c.z).x < W) {
+      c.whooshed = true;
+      sound.play("car");
+      if (Math.random() < 0.25) setTimeout(() => sound.play("honk"), 120);
+    }
+  }
+  for (let i = cars.length - 1; i >= 0; i--) if (cars[i].z > 1.35 || cars[i].z < -0.08) cars.splice(i, 1);
+}
+function strip(x0, x1, z0, z1, fill) {
+  const a = project(x0, z0), b = project(x1, z0), c = project(x1, z1), d = project(x0, z1);
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y);
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+function drawCar(c) {
+  const ink = "#26301f";
+  const lane = c.toward ? LANE_TOWARD : LANE_AWAY;
+  const p = project(lane, Math.max(0, c.z));
+  // Sized like everything else in the field (project's unit), so far cars are small.
+  const w = (c.bus ? 0.72 : 0.56) * p.unit;
+  const h = w * (c.bus ? 0.95 : 0.62);
+  if (p.x + w < 0 || p.x - w > W) return;
+  const x = p.x - w / 2, y = p.y - h;
+  const lw = Math.max(1, w * 0.02);
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = lw;
+  // Shadow, wheels, body.
+  ctx.fillStyle = "rgba(20,25,20,0.25)";
+  ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.58, h * 0.08, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#1f2422";
+  ctx.fillRect(x + w * 0.06, p.y - h * 0.16, w * 0.16, h * 0.18);
+  ctx.fillRect(x + w * 0.78, p.y - h * 0.16, w * 0.16, h * 0.18);
+  const body = mix(c.color, "#6b706c", env.rain * 0.3);
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  if (c.bus) ctx.roundRect(x, y, w, h * 0.92, w * 0.06);
+  else {
+    // A cab from the front or back: the cabin narrower on top of the body.
+    ctx.moveTo(x, p.y - h * 0.12);
+    ctx.lineTo(x, y + h * 0.45);
+    ctx.lineTo(x + w * 0.16, y + h * 0.1);
+    ctx.lineTo(x + w * 0.84, y + h * 0.1);
+    ctx.lineTo(x + w, y + h * 0.45);
+    ctx.lineTo(x + w, p.y - h * 0.12);
+    ctx.closePath();
+  }
+  ctx.fill(); ctx.stroke();
+  // Windscreen (or the back window).
+  ctx.fillStyle = mix("#a9c4d4", "#7f8f98", env.rain * 0.5);
+  ctx.beginPath();
+  if (c.bus) ctx.roundRect(x + w * 0.08, y + h * 0.08, w * 0.84, h * 0.4, w * 0.03);
+  else { ctx.moveTo(x + w * 0.12, y + h * 0.44); ctx.lineTo(x + w * 0.22, y + h * 0.17); ctx.lineTo(x + w * 0.78, y + h * 0.17); ctx.lineTo(x + w * 0.88, y + h * 0.44); ctx.closePath(); }
+  ctx.fill(); ctx.stroke();
+  // Lights: headlights toward you, red tail lights going away.
+  const ly = c.bus ? y + h * 0.7 : y + h * 0.6;
+  const lr = w * 0.07;
+  const on = c.toward ? (env.rain > 0.2 ? "#fff6c8" : "#f4f1ea") : "#e0503e";
+  if (c.toward && env.rain > 0.2) {
+    ctx.fillStyle = "rgba(255,246,200,0.35)";
+    for (const lx of [x + w * 0.16, x + w * 0.84]) { ctx.beginPath(); ctx.arc(lx, ly, lr * 2.6, 0, Math.PI * 2); ctx.fill(); }
+  }
+  ctx.fillStyle = on;
+  for (const lx of [x + w * 0.16, x + w * 0.84]) { ctx.beginPath(); ctx.arc(lx, ly, lr, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+  if (!c.bus) {
+    // Grille or plate, and the cab's roof light.
+    ctx.fillStyle = c.toward ? "#3a3f44" : "#f4f1ea";
+    ctx.fillRect(x + w * 0.34, ly - h * 0.06, w * 0.32, h * 0.12);
+    ctx.strokeRect(x + w * 0.34, ly - h * 0.06, w * 0.32, h * 0.12);
+    if (c.color === "#f5c518") {
+      ctx.fillStyle = "#fdfcf6";
+      ctx.fillRect(x + w * 0.38, y - h * 0.02, w * 0.24, h * 0.12);
+      ctx.strokeRect(x + w * 0.38, y - h * 0.02, w * 0.24, h * 0.12);
+    }
+  } else {
+    ctx.fillStyle = "#f4f1ea";
+    ctx.fillRect(x + w * 0.2, y + h * 0.53, w * 0.6, h * 0.1);
+    ctx.strokeRect(x + w * 0.2, y + h * 0.53, w * 0.6, h * 0.1);
+    ctx.fillStyle = ink;
+    ctx.font = `700 ${Math.max(8, Math.round(h * 0.075))}px Inter, system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(c.toward ? "B57 JAY ST" : "NOT IN SERVICE", x + w / 2, y + h * 0.585);
+  }
+  ctx.restore();
+}
+function drawStreet() {
+  stepCars();
+  if (project(ST.walk0, 1).x > W && project(ST.walk0, 0).x > W) return;   // off screen to the right
+  const wet = env.rain * 0.5;
+  strip(ST.walk0, ST.road0, 0, 1.4, mix("#c9c4b6", "#9a978d", wet));
+  strip(ST.road0, ST.road1, 0, 1.4, mix("#6b706c", "#4f5451", wet));
+  strip(ST.road1, ST.walk1, 0, 1.4, mix("#c9c4b6", "#9a978d", wet));
+  strip(ST.walk1, WORLD + 3, 0, 1.4, mix("#b9b4a6", "#8e8b82", wet));
+  // Curbs, edge lines and the double yellow line down the middle, receding.
+  const line = (x, color, width, dash) => {
+    for (let z = 0; z < 1.4; z += dash ? 0.09 : 1.4) {
+      const a = project(x, z), b = project(x, Math.min(1.4, z + (dash ? 0.05 : 1.4)));
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+      ctx.lineWidth = Math.max(1, width * b.unit);
+      ctx.strokeStyle = color;
+      ctx.stroke();
+    }
+  };
+  ctx.save();
+  ctx.lineCap = "butt";
+  line(ST.road0, "#26301f", 0.012, false);
+  line(ST.road1, "#26301f", 0.012, false);
+  line(ST.road0 + 0.03, "#f4f1ea", 0.008, false);
+  line(ST.road1 - 0.03, "#f4f1ea", 0.008, false);
+  const mid = (ST.road0 + ST.road1) / 2;
+  line(mid - 0.012, "#f2c84b", 0.007, false);
+  line(mid + 0.012, "#f2c84b", 0.007, false);
+  // Crosswalk stripes near the back.
+  for (let i = 0; i < 9; i++) {
+    const x0 = ST.road0 + 0.04 + i * 0.072;
+    strip(x0, x0 + 0.04, 0.03, 0.09, "rgba(244,241,234,0.85)");
+  }
+  ctx.restore();
+  // Cars, far ones first.
+  for (const c of [...cars].sort((a, b) => a.z - b.z)) drawCar(c);
 }
 
 // A wooden post-and-rail fence around the back and the two sides of the field, in perspective.
@@ -1192,7 +1361,7 @@ function drawGate(wood, ink) {
 }
 
 function drawGrassBlade(b, dryness) {
-  if (b.x < -0.05) return;   // no grass on the paving outside the left fence
+  if (b.x < -0.05 || b.x > WORLD + 0.05) return;   // no grass on the paving outside the fences
   const s = project(b.x, b.z);
   if (s.x < -20 || s.x > W + 20) return;
   const h = s.unit * b.h * 2.2;
@@ -1516,6 +1685,7 @@ const helpers = createHelpers({
   isRipe,
   camX: () => field.camX,
   gateX: GATE_X,
+  doorX: JAY_X,
   worldW: WORLD,
   env,
   pests: () => creatures.pests,

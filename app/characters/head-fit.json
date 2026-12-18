@@ -1,0 +1,104 @@
+{
+ "sammy": {
+  "x": -0.681,
+  "y": -0.037,
+  "size": 1,
+  "flip": true
+ },
+ "kalinda": {
+  "x": -0.081,
+  "y": -0.013,
+  "size": 1,
+  "flip": true
+ },
+ "michelle": {
+  "x": -0.085,
+  "y": 0,
+  "size": 1,
+  "flip": true
+ },
+ "amelia": {
+  "x": -0.112,
+  "y": 0.014,
+  "size": 1,
+  "flip": true
+ },
+ "amanda": {
+  "x": -0.075,
+  "y": -0.008,
+  "size": 1,
+  "flip": true
+ },
+ "jinnie": {
+  "x": -0.199,
+  "y": -0.045,
+  "size": 1,
+  "flip": true
+ },
+ "ping": {
+  "x": -0.222,
+  "y": -0.023,
+  "size": 1,
+  "flip": true
+ },
+ "ray": {
+  "x": -0.602,
+  "y": -0.049,
+  "size": 1,
+  "flip": true
+ },
+ "dj": {
+  "x": -0.221,
+  "y": -0.01,
+  "size": 1,
+  "flip": true
+ },
+ "fatma": {
+  "x": -0.042,
+  "y": 0.001,
+  "size": 1,
+  "flip": false
+ },
+ "chris": {
+  "x": -0.215,
+  "y": -0.02,
+  "size": 1,
+  "flip": false
+ },
+ "queenie": {
+  "x": -0.153,
+  "y": -0.047,
+  "size": 1,
+  "flip": false
+ },
+ "haoren": {
+  "x": -0.246,
+  "y": 0.007,
+  "size": 1,
+  "flip": false
+ },
+ "jenn": {
+  "x": -0.242,
+  "y": -0.001,
+  "size": 1,
+  "flip": true
+ },
+ "luna": {
+  "x": -0.136,
+  "y": -0.018,
+  "size": 1,
+  "flip": false
+ },
+ "tianyi": {
+  "x": -0.274,
+  "y": 0.014,
+  "size": 1,
+  "flip": true
+ },
+ "nikki": {
+  "x": -0.144,
+  "y": -0.029,
+  "size": 1,
+  "flip": false
+ }
+}

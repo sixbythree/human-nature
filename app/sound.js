@@ -300,6 +300,8 @@ export function createSound() {
     weed: () => { swish({ from: 900, to: 2500, dur: 0.25, vol: 0.15, q: 1 }); tone({ freq: 500, to: 900, dur: 0.06, vol: 0.12, at: 0.2 }); },
     gate: () => { tone({ freq: 600, to: 760, dur: 0.35, vol: 0.04, type: "sawtooth", filter: 1200 }); },
     toastGood: () => bell(A5, 0, 0.06, 0.5),
+    car: () => { swish({ from: 200, to: 900, dur: 0.5, vol: 0.18, q: 0.5 }); swish({ from: 900, to: 150, dur: 0.6, vol: 0.14, q: 0.5, at: 0.45 }); },
+    honk: () => { tone({ freq: 392, dur: 0.22, vol: 0.12, type: "sawtooth", filter: 1400 }); tone({ freq: 494, dur: 0.22, vol: 0.1, type: "sawtooth", filter: 1400 }); },
   };
 
   function play(name) {

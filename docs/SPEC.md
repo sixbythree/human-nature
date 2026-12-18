@@ -5,12 +5,13 @@ A field of plants tended with the body through a webcam (ml5 bodyPose + handPose
 ## Pages
 - `app/index.html` — the game. Show mode is the default; `?classic` gives the old single-player game (intro, market, farms). Other flags: `?mute`, `?music=off`, `?debug`, `?fast`, `?hover=off`, `?speed=N`, `?gemini=KEY|clear` (show laptop only), `?mirror=character` (2D plant character instead of the camera picture; see below).
 - `app/take.html?v=<visitId>` — a visitor's take-home page; without `v`, a guide to every plant.
+- `app/head-fit.html` — head editor: drag/nudge, size and flip each helper's head on the body; Save posts to `/api/head-fit` → `app/characters/head-fit.json` (`{ name: { x, y, size, flip } }`, head radii). Flipped heads: the standing portrait is the figure walking left, its mirror walking right.
 
 ## Gestures
 Sun: O over the head, or hands on head · Rain: back of an open hand · Sow: hold an OK sign (other three fingers up) · Select/pick: pinch (other three fingers folded) or hover ~1.1 s with an open hand · Cut: karate chop · Look: fist drag · Choose seed: point and move (10 crops, keys 1–0) · Close the plant card: point, then fist · Time-out card: T (fist closes; 1–4 fingers turn pages, any order) · Leave: two thumbs up · Fan a hand over helpers: a gust knocks them over.
 
 ## Show flow
-opening (light mirror; body seen 2.5 s → 3-2-1 → filter snapshot + plain frame; Space skips in when nobody is seen) → playing (gesture guide for 10 s; Gemini paints in background; two thumbs up, E, or 15 s absent ends it) → goodbye (portrait/painting, garden title + cartoon, haul, QR to `takeHomeBase?v=<id>` or the plain page without Firebase, email; 90 s) → opening. A contact QR (`contactUrl`) sits bottom-right while playing and on the time-out card.
+opening (window view from ITP's 4th floor behind the mirror; two thumbs up locks onto that person's hands; body seen 2.5 s while locked → 3-2-1 → filter snapshot + plain frame; Space skips in when nobody is seen) → playing (gesture guide for 10 s; Gemini paints in background; two thumbs up, E, or 15 s absent ends it) → goodbye (portrait/painting, garden title + cartoon, haul, QR to `takeHomeBase?v=<id>` or the plain page without Firebase, email; 90 s) → opening. A contact QR (`contactUrl`) sits bottom-right while playing and on the time-out card.
 
 ## Plant character (`?mirror=character`, opt-in)
 `app/character.js` draws the visitor as a flat, ink-outlined 2D plant person driven by bodyPose points (green plant skin, stem neck and arms, leaf hands, leafy hair, a sprout that blooms; shirt colour sampled from the camera). One look (plant colour + flower) per visitor, reset on each new visit. Used in three places: the opening mirror (standing in a drawn garden; its snapshot is the portrait, Gemini still paints from the plain frame), the in-game "Show me" corner box, and big in the game's sky. In the sky it is the weather: sun → glows with rays and sparkles, eyes shut, open smile (replaces the sun disc while present); rain on a healthy garden → happy tears with the sun peeking out; rain when >~30% of plants are bad (weeds, dead, barren) → sad: brows, frown, heavier tears, drooping flower, storm cloud.
@@ -30,4 +31,5 @@ iNaturalist + Wikipedia (snapshot at build time), Gemini image API (`gemini-2.5-
 - **Helpers** (`app/helpers.js`): 18 named ITP characters (`app/characters/*.svg`, vectors only), up to 3–4 inside at a time; tasks wander / shoo / pick / weed / water / slide / picnic.
 - **Creatures** (`app/creatures.js`): birds, bees, ladybugs, butterflies, squirrel, ants; pests (caterpillars etc.) eat plants.
 - **Weather**: rain prayers succeed ~65% (+20% per miss); natural sun for 10–20 s every 40–80 s.
+- **Scenery** (1.6.0): left of the field, 370 Jay St (`JAY_X`) with lobby doors helpers enter and leave by; right of the field, a two-way street with traffic (`drawStreet`, `stepCars`); show mode uses a Brooklyn skyline (`scenery.js` `brooklyn()`).
 - **Saving**: browser localStorage as before; with `tools/serve.mjs`, also `GET/POST /api/garden?mode=show|classic` → `saves/garden-<mode>.json` (gitignored), hourly backups in `saves/backups/`.

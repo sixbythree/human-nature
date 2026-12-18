@@ -4,6 +4,8 @@
 //   GET  /api/garden?mode=show|classic   -> the saved garden (404 if none yet)
 //   POST /api/garden?mode=show|classic   -> save it (saves/garden-<mode>.json)
 // An hourly copy is kept too, in saves/backups/. The saves/ folder is not committed.
+//   POST /api/head-fit                    -> save the head positions from app/head-fit.html
+//                                            (app/characters/head-fit.json, committed)
 //
 // Port 3000 by default (PORT=xxxx to change). It stops with a message if the port is busy
 // rather than quietly moving to another one: a different address means a different browser
@@ -65,6 +67,29 @@ function handleGarden(req, res, url) {
   });
 }
 
+// The head editor (app/head-fit.html) saves here: { name: { x, y, size, flip } }.
+const HEAD_FIT = path.join(ROOT, "app", "characters", "head-fit.json");
+function handleHeadFit(req, res) {
+  if (req.method !== "POST") return sendJSON(res, 405, { error: "POST" });
+  let body = "";
+  req.on("data", (c) => { body += c; if (body.length > 1e5) req.destroy(); });
+  req.on("end", () => {
+    let fit;
+    try { fit = JSON.parse(body); } catch { return sendJSON(res, 400, { error: "not JSON" }); }
+    if (!fit || typeof fit !== "object" || Array.isArray(fit)) return sendJSON(res, 400, { error: "expected an object" });
+    const clean = {};
+    for (const [name, f] of Object.entries(fit)) {
+      if (!/^[a-z]+$/.test(name) || !f || typeof f !== "object") continue;
+      const num = (v, lo, hi, dflt) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v * 1000) / 1000)) : dflt);
+      clean[name] = { x: num(f.x, -3, 3, 0), y: num(f.y, -3, 3, 0), size: num(f.size, 0.3, 3, 1), flip: !!f.flip };
+    }
+    const tmp = `${HEAD_FIT}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(clean, null, 1) + "\n");
+    fs.renameSync(tmp, HEAD_FIT);
+    sendJSON(res, 200, { ok: true });
+  });
+}
+
 function handleStatic(req, res, url) {
   let rel = decodeURIComponent(url.pathname);
   if (HIDDEN.some((re) => re.test(rel))) { res.writeHead(404); res.end("Not found"); return; }
@@ -88,6 +113,7 @@ function handleStatic(req, res, url) {
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
   if (url.pathname === "/api/garden") return handleGarden(req, res, url);
+  if (url.pathname === "/api/head-fit") return handleHeadFit(req, res);
   if (req.method !== "GET" && req.method !== "HEAD") { res.writeHead(405); res.end(); return; }
   handleStatic(req, res, url);
 });

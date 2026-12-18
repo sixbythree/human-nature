@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.0 — 2026-12-18
+
+- **Opening screen: a window onto the garden from ITP's floor.** A drawn room on the 4th floor of 370 Jay St (ceiling, window frames, a junk shelf, a table with a laptop and breadboard, a plant) looks out on rooftops, a hill, the fence, beds and trees under a sky with clouds. The sign says "Welcome to the ITP digi-garden".
+- **Two thumbs up starts and ends a shift.** In show mode, hands are only tracked once someone gives two thumbs up; from then on only those hands (and the body they belong to) are followed, so a crowd behind them doesn't interfere. Two thumbs up again ends the visit.
+- **370 Jay St past the left fence**, with ITP's lit 4th floor, and lobby doors that swing open when helpers come out to the garden or go back in.
+- **A two-way street past the right fence**: cabs, cars and the B57 bus drive straight at you or away, with a crosswalk, sounds as they pass, the odd honk, and headlights in the rain.
+- **Brooklyn skyline** behind the garden during the show, instead of hills. The fence corner on the right field is closed.
+- **Head editor** (`app/head-fit.html`): place, size and flip each helper's head on their body by hand; Save writes `app/characters/head-fit.json`. The garden, the helpers page and the goodbye card use it, and a helper walking one way is the exact mirror of walking the other way.
+- Helpers turn their heads to face the way they walk sooner. DJ's and Tianyi's heads no longer have Sammy's earring.
+
 ## 1.5.0 — 2026-12-18
 
 - **Finger-count pages fixed**: the time-out card's 1–4 finger pages work in any order, and four fingers can be read. A finger counts when it reaches nearly as far as the longest raised finger and isn't bent much (easier for the pinky); the count that wins most of the last 0.4 s is used. `D` shows the live count.
