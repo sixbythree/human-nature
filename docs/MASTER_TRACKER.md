@@ -56,7 +56,7 @@ Version 1.4.0 · updated 2026-12-18
 - [x] Helpers sow (seed gestures off in show), put up bed signs; bed patches removed; max 3 helpers incl. visitor
 - [x] Sun = raised hands; wind blows bugs away; T drawn properly; practice: guide close ends it, one-fist nudge, see-through while trying, no too-much warnings
 - [x] Far-thumbs hint, fist reading fix, height-adaptive pointer, keep form off, shelf QR → gallery
-- [x] six-hq.com/human-nature-gardeners redirect live (portfolio master)
+- [x] six-hq.com/human-nature-gardeners redirect live (portfolio master; checked live 2026-12-18)
 
 ## In progress / blocked on accounts
 - [ ] EmailJS IDs — blocks email option
@@ -66,6 +66,7 @@ Version 1.4.0 · updated 2026-12-18
 - [ ] Calibrate height (`H`) and hand distance (`[` `]`) on site; real-camera test of leave gesture, raised-hands sun, fists, practice fade
 - [ ] Delete Sammy's test visits from the gallery (`gardeners.html?admin`)
 - [ ] Decide: multiple hands (only the two closest garden, extras faded + note) — proposed, not built
+- [ ] Optional: page or redirect at six-hq.com/human-nature (404 now; nothing in the show links there)
 - [ ] Decide: serve the gallery at six-hq.com/human-nature-gardeners/ via a Vercel rewrite instead of a redirect
 - [ ] Delete visits from Firestore after the show if wanted (console or `firebase firestore:delete`)
 - [ ] Live-camera gesture test with real people — especially the new pose classifier; tune thresholds at the top of `app/gestures.js` from the `D` numbers
