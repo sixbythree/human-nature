@@ -786,7 +786,7 @@ button:disabled {
 body[data-show="true"] .back-link,
 body[data-show="true"] .hud-stat,
 body[data-show="true"] .visit-panel,
-body[data-show="true"] .camera,
+body[data-show="true"] .camera:not([data-mirror="true"]),
 body[data-show="true"] .guide,
 body[data-show="true"] .hud-water,
 body[data-show="true"] #farms-open,
