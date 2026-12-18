@@ -651,6 +651,7 @@ function drawDebug() {
     `body ${st.bodySeen ? "seen" : "NOT SEEN"} · hands ${st.handsSeen} · running: ${st.active || "nothing"}${d.quiet > 0 ? ` (quiet ${d.quiet.toFixed(1)}s)` : ""}`,
     `sun: O ${d.o.o ? "YES" : "no"} · arms stretched ${d.o.rays ? "YES" : "no"} · open hands wide ${d.handRays ? "YES" : "no"} · held ${(d.oTime || 0).toFixed(2)}s${d.o.seen.length ? ` · can't see ${d.o.seen.join(", ")}` : ""}`,
     `rain: praying ${d.pray ? "YES" : "no"} · close-up praying ${d.handPray ? "YES" : "no"} · time-out T ${d.t ? "YES" : "no"} · thumbs up ${d.thumbs ?? 0} · ${st.locked ? "visit on" : "waiting for thumbs up"}`,
+    d.exit ? `leave: hands high ${d.exit.high} · open ${d.exit.open} · open+high ${d.exit.five}${d.exit.otherUp ? " · other hand up" : ""}${d.exit.sun ? " · sun is out" : ""} · ${d.exit.head ? "vs head" : "vs screen"} · ${Math.round((st.exitProgress || 0) * 100)}%` : "leave: (starts after the thumbs up)",
     `hands count when bigger than ${gestures.handMinSize().toFixed(3)} ([ closer only, ] further away)${st.farHands ? ` · ignoring ${st.farHands} hand${st.farHands > 1 ? "s" : ""} too far back` : ""}`,
     (() => { const ht = gestures.height(); return `height: ${ht.shoulders == null ? "no shoulders seen" : `shoulders ${Math.round(ht.shoulders * 100)}% down`} · set for ${Math.round(ht.ref * 100)}% (H sets it) · pointer moved ${Math.round(ht.shift * 100)}%`; })(),
     `hand model: ${st.handRate ? `${st.handRate.toFixed(1)} readings/s` : "no readings yet"}${st.handRate && st.handRate < 6 ? " (slow)" : ""}`,
@@ -1871,11 +1872,8 @@ function fanGust(sx, sy) {
 let visitor = null;
 function setVisitor(v) {
   visitor = v ? { ...v, at: Date.now() } : null;
-  $("you-badge").hidden = !visitor;
-  if (visitor) {
-    helpers.portrait($("you-pic"), visitor.look, visitor.shirt, visitor.pants);
-    toast("This is you in the garden's style. Everything you plant gets your mark.", "good");
-  }
+  // The "You" badge (the visitor's cartoon) is off: the corner camera view (M) shows them instead.
+  $("you-badge").hidden = true;
 }
 
 // The visitor as a character in the style of the cast, based on how they look:
