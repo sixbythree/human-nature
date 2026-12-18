@@ -86,7 +86,72 @@ function treeRow(ctx, { W, H, hy, camX, rain, time }, opts) {
   }
 }
 
+// Downtown Brooklyn behind the show's garden, the same city seen from the ITP window on the
+// opening screen: a pale row of far towers, then nearer buildings with windows (and the odd
+// water tower), with a few street trees in front. Each building comes from a fixed pattern,
+// so the skyline is the same every time and slides with the view.
+const hash = (i, k = 0) => Math.abs(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1;
+function skylineRow(ctx, { W, H, hy, camX, rain }, { shift, spacing, minH, maxH, far }) {
+  const ink = "#26301f";
+  const off = camX * shift * W;
+  const n0 = Math.floor(off / spacing) - 2;
+  const stones = ["#cfc8b6", "#c6bfae", "#b9b4a5", "#d6cfbd", "#b8a08a", "#c9b9a3"];
+  for (let i = n0; i < n0 + W / spacing + 4; i++) {
+    const r = hash(i, far ? 3 : 1);
+    const w = spacing * (0.62 + 0.36 * hash(i, 2));
+    const x = i * spacing - off + (r - 0.5) * spacing * 0.3;
+    if (x + w < -10 || x > W + 10) continue;
+    const h = H * (minH + (maxH - minH) * r);
+    const top = hy - h;
+    if (far) {
+      ctx.fillStyle = mix("#b9c3c3", "#8e989a", rain * 0.5);
+      ctx.fillRect(x, top, w, h + 2);
+      continue;
+    }
+    const lw = Math.max(1, H * 0.0022);
+    ctx.fillStyle = mix(stones[Math.floor(hash(i, 4) * stones.length)], "#8f948d", rain * 0.45);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = lw;
+    ctx.fillRect(x, top, w, h + 2);
+    ctx.strokeRect(x, top, w, h + 2);
+    // Windows.
+    const ww = Math.max(3, w * 0.09), wh = Math.max(4, H * 0.011);
+    const gx = ww * 1.9, gy = wh * 1.9;
+    ctx.fillStyle = mix("#9db2bd", "#6f7f88", rain * 0.5);
+    ctx.lineWidth = Math.max(0.6, lw * 0.5);
+    for (let wy = top + gy * 0.7; wy < hy - wh * 1.6; wy += gy) {
+      for (let wx = x + gx * 0.45; wx < x + w - ww * 1.2; wx += gx) {
+        ctx.fillRect(wx, wy, ww, wh);
+        ctx.strokeRect(wx, wy, ww, wh);
+      }
+    }
+    // A water tower on some roofs.
+    if (hash(i, 5) < 0.28) {
+      const tw = Math.min(w * 0.28, H * 0.03), th = tw * 1.1;
+      const tx = x + w * (0.25 + 0.4 * hash(i, 6));
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.moveTo(tx + tw * 0.15, top); ctx.lineTo(tx + tw * 0.15, top - th * 0.5);
+      ctx.moveTo(tx + tw * 0.85, top); ctx.lineTo(tx + tw * 0.85, top - th * 0.5);
+      ctx.stroke();
+      ctx.fillStyle = mix("#8a6a45", "#6f6a60", rain * 0.4);
+      ctx.fillRect(tx, top - th * 1.3, tw, th * 0.8);
+      ctx.strokeRect(tx, top - th * 1.3, tw, th * 0.8);
+      ctx.beginPath();
+      ctx.moveTo(tx - tw * 0.08, top - th * 1.3); ctx.lineTo(tx + tw / 2, top - th * 1.75); ctx.lineTo(tx + tw * 1.08, top - th * 1.3);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+  }
+}
+function brooklyn(ctx, env) {
+  skylineRow(ctx, env, { shift: 0.18, spacing: env.W * 0.07, minH: 0.07, maxH: 0.2, far: true });
+  skylineRow(ctx, env, { shift: 0.4, spacing: env.W * 0.1, minH: 0.05, maxH: 0.13, far: false });
+  treeRow(ctx, env, { shift: 0.55, spacing: env.W * 0.13, size: 0.075, height: 0, a: 1, b: 1, phase: 0, far: false, skip: 0.45 });
+}
+
 function meadow(ctx, env) {
+  // The Winter Show's garden is in Brooklyn; the classic game keeps its hills.
+  if (document.body.dataset.show === "true") return brooklyn(ctx, env);
   const { W, H, hy, camX, rain } = env;
   ridge(ctx, W, hy, H, camX * 0.2, 0.035, 5, 13, 0, mix("#a7b8a2", "#6f7d72", rain * 0.5));
   treeRow(ctx, env, { shift: 0.2, spacing: W * 0.11, size: 0.045, height: 0.035, a: 5, b: 13, phase: 0, far: true, skip: 0.45 });

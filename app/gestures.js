@@ -43,6 +43,14 @@ export const TUNING = {
   // Two thumbs up ends the visit: both hands, thumb pointing up, the other fingers folded.
   thumbsHold: 0.7,      // seconds both thumbs must be up
   thumbReach: 0.55,     // thumb tip to its base, over the palm size (in the picture)
+  // Locked hands: a new reading is the same hand if its palm is this close to where the hand
+  // was (screen-height units; the circle grows while the hand is missing) and its size is
+  // within this ratio (bystanders further back have smaller hands).
+  lockNear: 0.18,
+  lockNearMax: 0.4,
+  lockGrow: 0.15,       // per second missing
+  lockSize: 1.7,
+  lockBody: 0.25,       // a body counts if one of its wrists is this close to a locked hand
   fanWindow: 1.1,       // seconds a fan (open hand waved side to side) is read over
   fanTurns: 3,          // direction changes needed for a fan
   fanReach: 0.5,        // hand sizes each sweep of the fan has to travel
@@ -125,7 +133,15 @@ const dist = (a, b) => Math.hypot((a.u - b.u) * aspect, a.v - b.v);
 
 const FINGERS = ["index_finger", "middle_finger", "ring_finger", "pinky_finger"];
 
-export function createGestures({ video, onEvent, onStatus, view }) {
+// lockHands (the show): nobody's hands do anything until someone gives two thumbs up. Then
+// only those two hands are tracked (and the body only when its wrists match them) until
+// unlock(). Two thumbs up from the locked hands ends the shift ("thumbsUp"); from someone
+// new it starts one ("shiftStart").
+export function createGestures({ video, onEvent: deliver, onStatus, view, lockHands = false }) {
+  let lock = null;        // { slots: [{ palm, size, t }, { … }] } while someone's gardening
+  let lockFree = false;   // operator override: every hand counts (testing without a lock)
+  const gated = () => lockHands && !lock && !lockFree;
+  const onEvent = (type, data) => { if (!gated()) deliver(type, data); };
   const state = {
     ready: false,
     sun: false,
@@ -233,8 +249,25 @@ export function createGestures({ video, onEvent, onStatus, view }) {
 
   // ---------- body ----------
 
+  // While locked, a body is only the gardener's if one of its wrists is near a locked hand
+  // (or, with the hands out of view, its shoulders are over where the hands last were).
+  function bodyIsGardener(b) {
+    if (!lock) return true;
+    const pts = {};
+    for (const k of b.keypoints) if ((k.confidence ?? 0) >= TUNING.minConfidence) pts[k.name] = mirror(k);
+    const wrists = [pts.left_wrist, pts.right_wrist].filter(Boolean);
+    if (wrists.some((w) => lock.slots.some((sl) => dist(w, sl.palm) < TUNING.lockBody))) return true;
+    if (!wrists.length && pts.left_shoulder && pts.right_shoulder) {
+      const mu = (pts.left_shoulder.u + pts.right_shoulder.u) / 2;
+      const hu = (lock.slots[0].palm.u + lock.slots[1].palm.u) / 2;
+      return Math.abs(mu - hu) * aspect < 0.35;
+    }
+    return false;
+  }
+
   function gotBody(results) {
     body = results && results[0] ? results[0] : null;
+    if (body && !bodyIsGardener(body)) body = null;
     bodyAt = now();
     state.bodyPts = null;
     if (!body) return;
@@ -597,6 +630,29 @@ export function createGestures({ video, onEvent, onStatus, view }) {
       const dup = seen.some((o) => dist(o.palm, info.palm) < size * TUNING.dupGap && dist(o.pts[0], info.pts[0]) < size * TUNING.dupGap);
       if (!dup) seen.push(info);
     }
+    // Locked: keep only the readings that are the gardener's two hands, closest pairs first.
+    if (lock) {
+      const pairs = [];
+      for (const sl of lock.slots) {
+        const r = Math.min(TUNING.lockNearMax, TUNING.lockNear + TUNING.lockGrow * (t - sl.t));
+        for (const info of seen) {
+          const d = dist(sl.palm, info.palm);
+          const k = Math.max(info.size, sl.size) / Math.max(1e-6, Math.min(info.size, sl.size));
+          if (d < r && k < TUNING.lockSize) pairs.push({ sl, info, d });
+        }
+      }
+      pairs.sort((a, b) => a.d - b.d);
+      const kept = [];
+      const used = new Set();
+      for (const pr of pairs) {
+        if (used.has(pr.sl) || kept.includes(pr.info)) continue;
+        used.add(pr.sl);
+        kept.push(pr.info);
+        pr.sl.palm = pr.info.palm; pr.sl.size = pr.info.size; pr.sl.t = t;
+      }
+      seen.length = 0;
+      seen.push(...kept);
+    }
     const next = [];
     for (const info of seen) {
       // Match to the closest tracked hand from the last result.
@@ -771,15 +827,30 @@ export function createGestures({ video, onEvent, onStatus, view }) {
     }
     const tForming = tTime > 0;
 
-    // Two thumbs up: the visitor is done.
-    const thumbs = tracked.filter((tr) => !tr.lost && t - tr.t < 0.25 && tr.info?.thumbUp).length;
-    if (thumbs >= 2) {
+    // Two thumbs up, from one person (two hands of about the same size, near each other):
+    // starts a shift (and locks onto those hands), or, from the locked hands, ends it.
+    const ups = tracked.filter((tr) => !tr.lost && t - tr.t < 0.25 && tr.info?.thumbUp);
+    let pair = null;
+    for (let i = 0; i < ups.length && !pair; i++) for (let j = i + 1; j < ups.length && !pair; j++) {
+      const a = ups[i].info, b = ups[j].info;
+      const k = Math.max(a.size, b.size) / Math.max(1e-6, Math.min(a.size, b.size));
+      if (k < 1.6 && dist(a.palm, b.palm) < 9 * Math.max(a.size, b.size)) pair = [ups[i], ups[j]];
+    }
+    const thumbs = pair ? 2 : ups.length;
+    if (pair) {
       thumbsTime += dt;
       if (thumbsTime > TUNING.thumbsHold && !thumbsFired) {
         thumbsFired = true;
         if (active === "drag") endDrag(t);
         else if (active && active !== "sun" && active !== "rain") endActive(t, 0);
-        emit("thumbsUp");
+        if (lock) { flash = { text: "two thumbs up", until: t + 0.9 }; deliver("thumbsUp", {}); }
+        else {
+          lock = { slots: pair.map((tr) => ({ palm: tr.info.palm, size: tr.info.size, t })) };
+          tracked = tracked.filter((tr) => pair.includes(tr));
+          state.locked = true;
+          flash = { text: "two thumbs up", until: t + 0.9 };
+          deliver("shiftStart", {});
+        }
       }
     } else {
       thumbsTime = Math.max(0, thumbsTime - dt);
@@ -1017,7 +1088,8 @@ export function createGestures({ video, onEvent, onStatus, view }) {
     const bodyPose = await ml5.bodyPose("MoveNet", { modelType: fast ? "SINGLEPOSE_LIGHTNING" : "SINGLEPOSE_THUNDER", enableSmoothing: false });
     if (bodyPose.ready) await bodyPose.ready;
     onStatus("Loading the hand model…");
-    const handPose = await ml5.handPose({ maxHands: 2, modelType: "full", flipped: false });
+    // Up to four hands, so in a crowd the gardener's two aren't crowded out by bystanders'.
+    const handPose = await ml5.handPose({ maxHands: lockHands ? 4 : 2, modelType: "full", flipped: false });
     if (handPose.ready) await handPose.ready;
     bodyPose.detectStart(video, gotBody);
     handPose.detectStart(video, gotHands);
@@ -1025,7 +1097,11 @@ export function createGestures({ video, onEvent, onStatus, view }) {
     onStatus("");
   }
 
-  return { state, start, update, size: () => ({ vw, vh }) };
+  // Let go of the gardener's hands (their shift ended); the next two thumbs up locks on.
+  function unlock() { lock = null; lockFree = false; state.locked = false; }
+  // Operator testing: every hand counts until the next unlock().
+  function freeAll() { lockFree = true; }
+  return { state, start, update, unlock, free: freeAll, locked: () => !!lock, size: () => ({ vw, vh }) };
 }
 
 // Bones of the hand, by keypoint index (wrist 0, thumb 1–4, index 5–8, middle 9–12, ring 13–16, pinky 17–20).

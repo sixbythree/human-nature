@@ -81,7 +81,8 @@ function flower(t, x, y, r, color, rot, open = 1) {
 
 // light: the person stays themselves, with only a glow and drifting spores around them (the
 // painted portrait from Gemini is the real transformation). Without it, the full green filter.
-export async function createPlantFilter({ video, canvas, bodyPts, light = true }) {
+// backdrop(ctx, W, H), if given, is drawn behind the cut-out person instead of the dimmed room.
+export async function createPlantFilter({ video, canvas, bodyPts, light = true, backdrop = null }) {
   const ctx = canvas.getContext("2d");
   const { FilesetResolver, ImageSegmenter } = await import(`${VISION}/vision_bundle.mjs`);
   const fileset = await FilesetResolver.forVisionTasks(`${VISION}/wasm`);
@@ -214,12 +215,15 @@ export async function createPlantFilter({ video, canvas, bodyPts, light = true }
   function draw(dt, W, H, time) {
     const vw = video.videoWidth;
     const vh = video.videoHeight;
-    if (!vw) return;
+    if (!vw) { if (backdrop) backdrop(ctx, W, H); return; }
     if (!maskData || Math.abs(work.w / work.h - vw / vh) > 0.01) sizeTo(vw, vh);
     segment();
     const f = fit(W, H);
 
-    // The world behind: the room, dark, soft and green.
+    // The world behind: a drawn view (the ITP window), or the room, dark, soft and green.
+    // The view is always drawn; the visitor appears in it once the cut-out is ready.
+    if (backdrop) backdrop(ctx, W, H);
+    else {
     ctx.save();
     ctx.translate(W, 0);
     ctx.scale(-1, 1);
@@ -232,6 +236,7 @@ export async function createPlantFilter({ video, canvas, bodyPts, light = true }
     bg.addColorStop(1, "rgba(4,22,12,0.85)");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
+    }
 
     const someone = !!bodyPts();
     grow = Math.max(0, Math.min(1, grow + (someone ? dt / 2.2 : -dt / 0.8)));

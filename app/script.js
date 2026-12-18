@@ -553,7 +553,7 @@ function drawDebug() {
   const lines = [
     `body ${st.bodySeen ? "seen" : "NOT SEEN"} · hands ${st.handsSeen} · running: ${st.active || "nothing"}${d.quiet > 0 ? ` (quiet ${d.quiet.toFixed(1)}s)` : ""}`,
     `sun: O ${d.o.o ? "YES" : "no"} · rays ${d.o.rays ? "YES" : "no"} · close-up rays ${d.handRays ? "YES" : "no"} · held ${(d.oTime || 0).toFixed(2)}s${d.o.seen.length ? ` · can't see ${d.o.seen.join(", ")}` : ""}`,
-    `rain: praying ${d.pray ? "YES" : "no"} · close-up praying ${d.handPray ? "YES" : "no"} · time-out T ${d.t ? "YES" : "no"} · fingers up ${d.count ?? 0}`,
+    `rain: praying ${d.pray ? "YES" : "no"} · close-up praying ${d.handPray ? "YES" : "no"} · time-out T ${d.t ? "YES" : "no"} · fingers up ${d.count ?? 0} · thumbs up ${d.thumbs ?? 0} · hands ${st.locked ? "LOCKED to one person" : "not locked"}`,
     `last gesture: ${d.lastEvent ? `${d.lastEvent.type}, ${ago}s ago` : "none yet"}`,
     `hover to select: ${dwellOn ? "on" : "off"}`,
     // Each hand: settled pose (raw this frame), finger bends index/middle/ring/pinky in degrees
@@ -592,6 +592,7 @@ function pick(p, by, name) {
 function onGesture(type, data) {
   // The time-out T works while paused too: it's how the gestures card (and its pause) closes.
   // Two thumbs up: this visitor is done, whatever is open.
+  if (type === "shiftStart") { if (SHOW) show.shiftStart(); return; }
   if (type === "thumbsUp") { if (SHOW && show.playing()) { closeControls(); hideInfo(); show.end(); } return; }
   if (type === "guide") { if (show.playing() || !$("controls").hidden) toggleControls(); return; }
   // A closed fist closes the gestures card and carries on (once it's been up a moment).
@@ -621,7 +622,8 @@ function onGesture(type, data) {
   }
 }
 
-const clampCam = (x) => Math.max(0.55, Math.min(WORLD - 0.55, x));
+// The left end goes a little further, so 370 Jay (past the left fence) comes into view.
+const clampCam = (x) => Math.max(0.4, Math.min(WORLD - 0.55, x));
 
 // Letting go of a fist drag: the hand no longer steers. The view carries on at the speed the
 // fist was moving just before it opened, and slows to a stop. A fist that had stopped moving
@@ -863,6 +865,7 @@ function drawGround() {
     ctx.lineTo(W, y);
     ctx.stroke();
   }
+  drawJayStreet();
   drawBeds();
   for (const h of helpers.outside()) helpers.draw(h);
   drawFence();
@@ -1007,6 +1010,92 @@ function drawBedSign(b) {
   ctx.restore();
 }
 
+// Past the fence at the left end of the garden: the sidewalk and 370 Jay Street, ITP's
+// building (pale limestone, a grid of windows, the 4th floor lit). It stands at the back,
+// just outside the left fence, so dragging the view all the way left brings it in.
+const JAY_X = -0.55;      // centre, in field units
+const JAY_W = 0.62;
+function drawJayStreet() {
+  const ink = "#26301f";
+  const a = project(-0.05, 0);
+  if (a.x < 0) return;                      // off screen to the left
+  ctx.save();
+  // Paving outside the fence.
+  const b = project(-0.05, 1.05);
+  ctx.beginPath();
+  ctx.moveTo(-10, a.y);
+  ctx.lineTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.lineTo(-10, b.y);
+  ctx.closePath();
+  ctx.fillStyle = mix("#c9c4b6", "#9a978d", env.rain * 0.5);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(38,48,31,0.18)";
+  ctx.lineWidth = 1;
+  for (let z = 0.1; z < 1; z += 0.12) {
+    const p = project(-0.05, z);
+    ctx.beginPath(); ctx.moveTo(-10, p.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+  }
+  // The tower.
+  const l = project(JAY_X - JAY_W / 2, 0);
+  const r = project(JAY_X + JAY_W / 2, 0);
+  const w = r.x - l.x;
+  const h = Math.min(horizon() * 0.88, w * 1.6);   // keep the roof on screen
+  const x = l.x;
+  const base = l.y + 2;
+  const top = base - h;
+  const lw = Math.max(1.5, w * 0.012);
+  ctx.lineJoin = "round";
+  ctx.fillStyle = mix("#ece6d6", "#b7b3a8", env.rain * 0.45);
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = lw;
+  ctx.fillRect(x, top, w, h);
+  ctx.strokeRect(x, top, w, h);
+  ctx.fillStyle = mix("#ddd5c1", "#aaa69b", env.rain * 0.45);
+  ctx.fillRect(x - w * 0.03, top - h * 0.02, w * 1.06, h * 0.025);
+  ctx.strokeRect(x - w * 0.03, top - h * 0.02, w * 1.06, h * 0.025);
+  const floors = 13, cols = 9;
+  const fh = (h * 0.82) / floors;      // the bottom of the facade is the lobby
+  const cw = w / cols;
+  const glass = mix("#9db2bd", "#6f7f88", env.rain * 0.5);
+  ctx.lineWidth = Math.max(1, lw * 0.5);
+  let itpY = 0;
+  for (let f = 0; f < floors; f++) {
+    const fy = top + h * 0.04 + f * fh;
+    const itp = f === floors - 4;            // the 4th floor up
+    if (itp) itpY = fy + fh / 2;
+    ctx.fillStyle = itp ? "#ffd27a" : glass;
+    for (let c = 0; c < cols; c++) {
+      const wx = x + c * cw + cw * 0.22;
+      ctx.fillRect(wx, fy + fh * 0.22, cw * 0.56, fh * 0.58);
+      ctx.strokeRect(wx, fy + fh * 0.22, cw * 0.56, fh * 0.58);
+    }
+  }
+  // Doors.
+  ctx.fillStyle = "#4b5a44";
+  ctx.lineWidth = lw;
+  ctx.fillRect(x + w * 0.38, base - h * 0.075, w * 0.24, h * 0.075);
+  ctx.strokeRect(x + w * 0.38, base - h * 0.075, w * 0.24, h * 0.075);
+  // A small tag on the lit floor.
+  const fs = Math.max(11, Math.round(w * 0.07));
+  ctx.font = `700 ${fs}px Inter, system-ui, sans-serif`;
+  const label = "ITP · 4th floor";
+  const tw = ctx.measureText(label).width + fs;
+  const tx = x + w + w * 0.06;
+  ctx.beginPath(); ctx.moveTo(x + w, itpY); ctx.lineTo(tx, itpY); ctx.stroke();
+  ctx.fillStyle = "#fdfcf6";
+  ctx.beginPath();
+  ctx.roundRect(tx, itpY - fs * 0.9, tw, fs * 1.8, fs * 0.4);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = ink;
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, tx + fs / 2, itpY + 1);
+  ctx.font = `600 ${Math.round(fs * 0.85)}px Inter, system-ui, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.fillText("370 JAY", x + w / 2, base - h * 0.105);
+  ctx.restore();
+}
+
 // A wooden post-and-rail fence around the back and the two sides of the field, in perspective.
 const FENCE_STEP = 0.14;
 function drawFence() {
@@ -1022,7 +1111,10 @@ function drawFence() {
   for (let x = -0.05; x < gl - 0.02; x += FENCE_STEP) backL.push(project(x, 0));
   backL.push(project(gl, 0));
   backR.push(project(gr, 0));
-  for (let x = gr + FENCE_STEP; x <= WORLD + 0.05001; x += FENCE_STEP) backR.push(project(x, 0));
+  for (let x = gr + FENCE_STEP; x < WORLD + 0.05 - FENCE_STEP * 0.3; x += FENCE_STEP) backR.push(project(x, 0));
+  // The corner post, exactly where the right side fence starts (the steps from the gate
+  // don't land on it, which left a gap at the corner).
+  backR.push(project(WORLD + 0.05, 0));
   const side = (x) => { const ps = []; for (let z = 0; z <= 1.0001; z += 0.09) ps.push(project(x, z)); return ps; };
   const runs = [backL, backR, side(-0.05), side(WORLD + 0.05)];
   ctx.save();
@@ -1100,6 +1192,7 @@ function drawGate(wood, ink) {
 }
 
 function drawGrassBlade(b, dryness) {
+  if (b.x < -0.05) return;   // no grass on the paving outside the left fence
   const s = project(b.x, b.z);
   if (s.x < -20 || s.x > W + 20) return;
   const h = s.unit * b.h * 2.2;
@@ -2220,6 +2313,8 @@ $("start-camera").addEventListener("click", async () => {
   $("camera").hidden = false;
   document.body.dataset.mode = "camera";
   gestures = createGestures({
+    // In the show, only the hands of whoever gave two thumbs up are tracked (see gestures.js).
+    lockHands: SHOW,
     video: $("video"),
     view: () => ({ w: W, h: H }),
     onEvent: onGesture,

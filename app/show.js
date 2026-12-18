@@ -9,6 +9,7 @@
 // Shift+R clears the garden back to bare ground.
 
 import { createPlantFilter } from "./opening.js";
+import { drawWindowView } from "./window-view.js";
 import { createCharacter, newLook } from "./character.js";
 import { paint, geminiKey } from "./paint.js";
 import { SPECIES } from "./plants.js";
@@ -29,6 +30,7 @@ let seenFor = 0;
 let goneFor = 0;
 let countdown = -1;
 let goodbyeLeft = 0;
+let goodbyeAt = 0;
 let time = 0;
 let opening = null;       // { canvas, ctx }
 let hooks = {};
@@ -99,6 +101,16 @@ export const playing = () => !SHOW || stage === "playing";
 export function act(kind, n = 1) { if (stage === "playing" && visit) visit.acts[kind] = (visit.acts[kind] || 0) + n; }
 // Two thumbs up (or the "I'm done" button) ends the visit.
 export function end() { toGoodbye(); }
+// Two thumbs up from someone new: their shift starts (the portrait countdown first). On the
+// goodbye screen it skips ahead to the next person once the last one has had a moment.
+export function shiftStart() {
+  if (stage === "goodbye" && time - goodbyeAt > 5) toOpening(true);
+  if (stage === "opening") {
+    seenFor = Math.max(seenFor, 0.5);
+    $("opening-title").textContent = "You're part of the garden now";
+    $("opening-sub").textContent = "Hold still while the garden takes your picture…";
+  }
+}
 
 // ---------- the visitor's garden title ----------
 // Everyone leaves with a title for how they tended the garden. "Top harvester" is measured
@@ -156,13 +168,20 @@ function setStage(next) {
   $("visit-panel").hidden = next !== "playing";
 }
 
-function toOpening() {
+// keepLock: a new gardener's two thumbs up brought us here, so their hands stay locked.
+let lockGone = 0;
+function resetOpeningText() {
+  $("opening-title").textContent = "Welcome to the ITP digi-garden";
+  $("opening-sub").textContent = "Walk up to the window and give two thumbs up to start gardening.";
+}
+
+function toOpening(keepLock = false) {
+  if (!keepLock) gestures?.unlock?.();
   visit = freshVisit();
   newLook();   // each visitor gets their own plant colour and flower
   seenFor = 0;
   countdown = -1;
-  $("opening-title").textContent = "Step into the garden";
-  $("opening-sub").textContent = "Stand where the camera can see you. The garden will paint you as one of its own.";
+  resetOpeningText();
   $("opening-count").textContent = "";
   setStage("opening");
   hooks.onOpening?.();
@@ -210,6 +229,8 @@ async function onPainted(v) {
 
 async function toGoodbye() {
   if (stage !== "playing") return;
+  gestures?.unlock?.();      // the next person's two thumbs up locks on
+  goodbyeAt = time;
   setStage("goodbye");
   // Their cartoon (the character drawn from how they look), before the garden lets it go.
   $("goodbye-cartoon").hidden = !hooks.drawCartoon?.($("goodbye-cartoon"));
@@ -335,12 +356,18 @@ export function frame(dt, c) {
     const cv = opening.canvas;
     if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     opening.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // While the mirror is still loading (or if it failed), the window shows the view anyway.
     if (filter) filter.draw(dt, W, H, time);
+    else drawWindowView(opening.ctx, W, H);
     const body = !!st?.bodyPts?.left_shoulder && !!st?.bodyPts?.right_shoulder;
     seenFor = body ? seenFor + dt : Math.max(0, seenFor - dt * 2);
-    if (countdown < 0 && seenFor > 2.5) countdown = 3.99;
+    // Someone locked on and then walked off: let go, so the next person can start.
+    lockGone = gestures?.locked?.() && !someone ? lockGone + dt : 0;
+    if (lockGone > 6) { lockGone = 0; countdown = -1; gestures.unlock(); $("opening-count").textContent = ""; resetOpeningText(); }
+    // The countdown starts once someone has given two thumbs up (their hands are locked).
+    if (countdown < 0 && seenFor > 0.3 && gestures?.locked?.()) countdown = 3.99;
     if (countdown >= 0) {
-      if (!body) { countdown = -1; $("opening-count").textContent = ""; $("opening-title").textContent = "Step into the garden"; }
+      if (!body) { countdown = -1; $("opening-count").textContent = ""; resetOpeningText(); }
       else {
         countdown -= dt;
         $("opening-title").textContent = "You're part of the garden now";
@@ -385,18 +412,20 @@ export async function begin(g, h = {}) {
     else if (k === "e" && stage === "playing") toGoodbye();
     else if (k === "n") toOpening();
     else if (k === " " && stage === "opening") {
-      // Skip the wait; with nobody in view (operator testing), go straight into the garden.
-      if (gestures?.state?.bodyPts?.left_shoulder) seenFor = 3;
-      else toPlaying();
+      // Skip the wait; with nobody in view (operator testing), go straight into the garden,
+      // with every hand counting until the visit ends.
+      if (gestures?.state?.bodyPts?.left_shoulder && gestures?.locked?.()) seenFor = 3;
+      else { gestures?.free?.(); toPlaying(); }
     }
   });
   toOpening();
   $("opening-sub").textContent = "Waking up the garden…";
   try {
     // ?mirror=character draws the visitor as a 2D plant character instead of the camera picture.
-    const mirrorOpts = { video: $("video"), canvas: opening.canvas, bodyPts: () => gestures.state.bodyPts };
+    // The plant mirror puts the visitor outside the ITP floor's window (see window-view.js).
+    const mirrorOpts = { video: $("video"), canvas: opening.canvas, bodyPts: () => gestures.state.bodyPts, backdrop: drawWindowView };
     filter = new URLSearchParams(location.search).get("mirror") === "character" ? createCharacter(mirrorOpts) : await createPlantFilter(mirrorOpts);
-    $("opening-sub").textContent = "Stand where the camera can see you. The garden will paint you as one of its own.";
+    $("opening-sub").textContent = "Walk up to the window and give two thumbs up to start gardening.";
   } catch (e) {
     console.error("plant filter didn't load", e);
     $("opening-sub").textContent = "Stand where the camera can see you.";

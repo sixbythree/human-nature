@@ -812,7 +812,7 @@ body[data-show="true"] .info {
   position: fixed;
   inset: 0;
   z-index: 20;
-  background: #04160c;
+  background: #dfe8e4;   /* sky, until the view is drawn */
   color: #f2fbe9;
 }
 
@@ -828,34 +828,65 @@ body[data-show="true"] .info {
   height: 100%;
 }
 
-.opening-text {
+/* The room on the ITP floor, drawn over the view out of the window. */
+.opening-room {
   position: absolute;
-  top: 6vh;
-  left: 0;
-  right: 0;
-  text-align: center;
-  text-shadow: 0 2px 18px rgb(0 0 0 / 60%);
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
 }
 
+/* The title: a paper sign taped to the window, top left, clear of the visitor in the middle. */
+.opening-text {
+  position: absolute;
+  top: 22vh;
+  left: 4vw;
+  width: min(34vw, 36rem);
+  box-sizing: border-box;
+  padding: 1.6vw 2vw 1.5vw;
+  background: #fdfcf6;
+  border: 3px solid #26301f;
+  border-radius: 6px;
+  box-shadow: 0 10px 24px rgb(20 30 20 / 25%);
+  color: #1f2a1c;
+  text-align: center;
+  transform: rotate(-1.5deg);
+  pointer-events: none;
+}
+.opening-text::before,
+.opening-text::after {
+  content: "";
+  position: absolute;
+  top: -12px;
+  width: 70px;
+  height: 22px;
+  background: rgb(255 240 190 / 80%);
+  border: 1px solid rgb(38 48 31 / 25%);
+}
+.opening-text::before { left: 18px; transform: rotate(-8deg); }
+.opening-text::after { right: 18px; transform: rotate(6deg); }
+
 .opening-kicker {
   margin: 0;
-  font-size: clamp(0.9rem, 1.4vw, 1.3rem);
-  letter-spacing: 0.14em;
+  color: #3f7d3a;
+  font-size: clamp(0.75rem, 1vw, 1rem);
+  font-weight: 700;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  opacity: 0.8;
 }
 
 .opening-text h1 {
-  margin: 0.4rem 0 0;
+  margin: 0.3rem 0 0;
   font-family: "Caveat", cursive;
-  font-size: clamp(3rem, 7vw, 6.5rem);
-  line-height: 1;
+  font-size: clamp(2.6rem, 4.8vw, 5rem);
+  line-height: 0.95;
 }
 
 .opening-text p:last-child {
   margin: 0.6rem 0 0;
-  font-size: clamp(1rem, 1.8vw, 1.6rem);
+  font-size: clamp(0.95rem, 1.25vw, 1.25rem);
+  line-height: 1.4;
 }
 
 .opening-count {
@@ -866,14 +897,15 @@ body[data-show="true"] .info {
   margin: 0;
   font-family: "Caveat", cursive;
   font-size: 30vh;
-  color: rgb(255 255 255 / 85%);
-  text-shadow: 0 0 40px rgb(150 255 140 / 70%);
+  color: #26301f;
+  text-shadow: 0 0 30px rgb(253 252 246 / 95%), 0 0 60px rgb(253 252 246 / 80%);
   pointer-events: none;
 }
 
 .opening-fine {
   position: absolute;
   bottom: 3vh;
+  color: #26301f;
   left: 0;
   right: 0;
   margin: 0;

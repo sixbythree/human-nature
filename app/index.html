@@ -221,10 +221,29 @@
   <!-- Winter Show (the default; ?classic for the old game): the opening mirror, the visitor's harvest, and the goodbye screen. -->
   <section id="show-opening" class="show-opening" hidden aria-labelledby="opening-title">
     <canvas id="opening-canvas" class="opening-canvas" aria-label="You, from the camera, turned into a plant person"></canvas>
+    <!-- The ITP floor (370 Jay St, 4th floor): ceiling, window frames, junk shelf and worktable, over the view outside. -->
+    <svg class="opening-room" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect x="0" y="0" width="1600" height="170" fill="#f1f0ec"/>
+      <rect x="0" y="40" width="1600" height="28" fill="#c9cdd0" stroke="#26301f" stroke-width="3"/>
+      <rect x="160" y="110" width="220" height="14" rx="7" fill="#fffbe6" stroke="#26301f" stroke-width="3"/>
+      <rect x="690" y="110" width="220" height="14" rx="7" fill="#fffbe6" stroke="#26301f" stroke-width="3"/>
+      <rect x="1220" y="110" width="220" height="14" rx="7" fill="#fffbe6" stroke="#26301f" stroke-width="3"/>
+      <rect x="0" y="166" width="1600" height="10" fill="#d8dbdc" stroke="#26301f" stroke-width="3"/>
+      <rect x="0" y="170" width="18" height="560" fill="#e9eaea" stroke="#26301f" stroke-width="3"/><rect x="300" y="170" width="18" height="560" fill="#e9eaea" stroke="#26301f" stroke-width="3"/><rect x="1300" y="170" width="18" height="560" fill="#e9eaea" stroke="#26301f" stroke-width="3"/><rect x="1582" y="170" width="18" height="560" fill="#e9eaea" stroke="#26301f" stroke-width="3"/>
+      <rect x="0" y="726" width="1600" height="174" fill="#b9a88e"/>
+      <rect x="1340" y="250" width="230" height="480" fill="#d3d6d8" stroke="#26301f" stroke-width="4"/><rect x="1352" y="270" width="96" height="60" fill="#f2c84b" stroke="#26301f" stroke-width="3"/><rect x="1460" y="270" width="96" height="60" fill="#5b8fd9" stroke="#26301f" stroke-width="3"/><rect x="1352" y="350" width="96" height="60" fill="#e05a4f" stroke="#26301f" stroke-width="3"/><rect x="1460" y="350" width="96" height="60" fill="#6bb36b" stroke="#26301f" stroke-width="3"/><rect x="1352" y="430" width="96" height="60" fill="#a46ad6" stroke="#26301f" stroke-width="3"/><rect x="1460" y="430" width="96" height="60" fill="#f08a3c" stroke="#26301f" stroke-width="3"/><text x="1455" y="540" text-anchor="middle" font-family="Caveat, cursive" font-size="32" font-weight="700" fill="#26301f">junk shelf</text>
+      <rect x="20" y="740" width="1560" height="34" rx="6" fill="#e9e2d2" stroke="#26301f" stroke-width="4"/>
+      <rect x="60" y="774" width="18" height="126" fill="#9aa0a3" stroke="#26301f" stroke-width="3"/><rect x="1520" y="774" width="18" height="126" fill="#9aa0a3" stroke="#26301f" stroke-width="3"/>
+      <path d="M90 740 L130 660 L280 660 L260 740 Z" fill="#cfd3d6" stroke="#26301f" stroke-width="4"/>
+      <rect x="1080" y="712" width="130" height="28" rx="4" fill="#2f8f5b" stroke="#26301f" stroke-width="3"/>
+      <path d="M1100 712 v-12 M1125 712 v-12 M1150 712 v-12 M1175 712 v-12" stroke="#26301f" stroke-width="3"/>
+      <path d="M1250 740 l10 -50 h50 l10 50 Z" fill="#c97b4a" stroke="#26301f" stroke-width="3"/>
+      <path d="M1285 690 q -30 -40 -10 -80 q 20 30 10 80 q 20 -40 50 -50 q -10 40 -50 50" fill="#5f9a4a" stroke="#26301f" stroke-width="3"/>
+    </svg>
     <div class="opening-text">
-      <p class="opening-kicker">The ITP Garden · grown together</p>
-      <h1 id="opening-title">Step into the garden</h1>
-      <p id="opening-sub">Stand where the camera can see you. The garden will paint you as one of its own.</p>
+      <p class="opening-kicker">ITP · 370 Jay St, 4th floor</p>
+      <h1 id="opening-title">Welcome to the ITP digi-garden</h1>
+      <p id="opening-sub">Walk up to the window and give two thumbs up to start gardening.</p>
     </div>
     <p id="opening-count" class="opening-count" aria-live="polite"></p>
     <p class="opening-fine">Your picture stays on this computer unless you choose to take it home at the end.</p>
