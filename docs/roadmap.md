@@ -5,7 +5,6 @@
 - Delete test visits via `gardeners.html?admin`
 - Show computer: Chrome with `--autoplay-policy=no-user-gesture-required` (sound with no click); real-camera check of the peace-sign guide
 - Multiple hands: only the two closest garden; extras drawn faded with a "Lots of hands!" note; optional group gesture (3+ open hands waving → rainbow)
-- Serve the gallery on six-hq.com itself (Vercel rewrite to GitHub Pages, trailing-slash URL)
 - EmailJS: service + template (`{{to_email}}`, `{{link}}`, `{{harvest}}`); paste IDs into `show-config.js`
 - Gemini: enable billing on a project you control; run `node tools/gemini-portrait.mjs` for timings; set the key on the show laptop with `?show&gemini=KEY`
 - Test the reworked gestures on the real camera with the `D` overlay (per-hand pose, finger bends, touch, tip-palm); tune `TUNING` in `app/gestures.js`

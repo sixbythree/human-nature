@@ -1,7 +1,7 @@
 # Handoff — Human Nature
 
 ## Stack
-Plain HTML/CSS/ES modules, no build step. Hosted on GitHub Pages from `main` (https://sixbythree.github.io/human-nature/). ml5 1.4 (bodyPose MoveNet, handPose), MediaPipe tasks-vision 0.10.14 (selfie segmenter), Firebase compat 10.14 (Firestore, Auth), qrcode-generator, EmailJS browser SDK, Gemini REST API.
+Plain HTML/CSS/ES modules, no build step. Hosted on GitHub Pages from `main` (https://sixbythree.github.io/human-nature/). The gallery is also served at https://www.six-hq.com/human-nature-gardeners by a rewrite in the portfolio's `vercel.json` (`master`): `/human-nature-gardeners` → `app/gardeners.html`, `/human-nature-gardeners/:path+` → `app/:path+`; `gardeners.html` sets `<base href="/human-nature-gardeners/">` there. ml5 1.4 (bodyPose MoveNet, handPose), MediaPipe tasks-vision 0.10.14 (selfie segmenter), Firebase compat 10.14 (Firestore, Auth), qrcode-generator, EmailJS browser SDK, Gemini REST API.
 
 ## Folders
 - `app/` — working version

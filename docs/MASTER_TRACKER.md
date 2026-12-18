@@ -57,6 +57,7 @@ Version 1.4.0 · updated 2026-12-18
 - [x] Sun = raised hands; wind blows bugs away; T drawn properly; practice: guide close ends it, one-fist nudge, see-through while trying, no too-much warnings
 - [x] Far-thumbs hint, fist reading fix, height-adaptive pointer, keep form off, shelf QR → gallery
 - [x] six-hq.com/human-nature-gardeners redirect live (portfolio master; checked live 2026-12-18)
+- [x] six-hq.com/human-nature-gardeners serves the gallery itself (Vercel rewrite on portfolio master `a3330e7`, `<base>` in gardeners.html); checked live: 10 cards, gardener pages open on six-hq
 - [x] Peace sign opens the guide in the show (T still works); praying hands drawn like 🙏; helpers with left-facing heads no longer walk backwards; sound always on with a "Click for sound" badge (1.9.0)
 
 ## In progress / blocked on accounts
@@ -70,7 +71,6 @@ Version 1.4.0 · updated 2026-12-18
 - [ ] Delete Sammy's test visits from the gallery (`gardeners.html?admin`)
 - [ ] Decide: multiple hands (only the two closest garden, extras faded + note) — proposed, not built
 - [ ] Optional: page or redirect at six-hq.com/human-nature (404 now; nothing in the show links there)
-- [ ] Decide: serve the gallery at six-hq.com/human-nature-gardeners/ via a Vercel rewrite instead of a redirect
 - [ ] Delete visits from Firestore after the show if wanted (console or `firebase firestore:delete`)
 - [ ] Live-camera gesture test with real people — especially the new pose classifier; tune thresholds at the top of `app/gestures.js` from the `D` numbers
 

@@ -14,7 +14,7 @@ Run locally: `npm run dev` → http://localhost:3000/app/ (show mode is the defa
 
 **Not yet tried on a real camera:** peace-sign guide, height adjustment, practice round fades, thumbs at low height, coasting drag.
 
-**Still to do:** delete test visits in the gallery; decide on multiple-hands handling (two closest only) and on serving the gallery at six-hq.com via a rewrite. Optional: something at six-hq.com/human-nature (currently 404; the show doesn't link there). EmailJS IDs (email box hidden until then). Gemini billing for painted portraits. Delete visits after the show if wanted.
+**Still to do:** delete test visits in the gallery; decide on multiple-hands handling (two closest only). (six-hq.com/human-nature-gardeners now serves the gallery itself via a rewrite.) Optional: something at six-hq.com/human-nature (currently 404; the show doesn't link there). EmailJS IDs (email box hidden until then). Gemini billing for painted portraits. Delete visits after the show if wanted.
 
 **Never commit:** `SVG/` (classmates' photos, names, emails), `saves/`, `ITP NB/` (unreviewed), any key file.
 
