@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.0 — 2026-12-18
+
+- **Finger-count pages fixed**: the time-out card's 1–4 finger pages work in any order, and four fingers can be read. A finger counts when it reaches nearly as far as the longest raised finger and isn't bent much (easier for the pinky); the count that wins most of the last 0.4 s is used. `D` shows the live count.
+- **Plant card rolled back** to the simpler layout (photo, status, about, fun fact, one hint), keeping the sun and rain clocks to ripeness. The rain clock and "Well watered" no longer disagree.
+- **Two thumbs up** ends your visit at any time.
+- **Garden titles**: the goodbye screen names how you tended the garden (Top Harvester of the day, Seed Sower, Rain Maker, Sun Bringer, Bug Shooer, Weed Warrior or Garden Visitor) next to your cartoon.
+- **Welcome guide**: every new visitor sees all the gestures for 10 seconds.
+- **QR codes to six-hq.com/human-nature**: on the goodbye screen, in the corner while playing, and on the time-out card.
+- Operator: Space on the opening screen goes straight into the garden when nobody is in view.
+
 ## 1.4.0 — 2026-12-18
 
 Show mode is now the default (`?classic` for the old single-player game).

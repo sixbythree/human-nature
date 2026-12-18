@@ -8,10 +8,13 @@
 - Try `?show&mirror=character` on the real camera; decide if it becomes the show default
 - Delete visitor photos/visits from Firestore after the show
 - Restart `npm run dev` on the show laptop so the garden saves to disk
-- Real-camera check of the fan gust, finger-count pages, visitor badge and bottom-of-screen pointing
+- Real-camera check of the fan gust, finger-count pages (new counting), two thumbs up, visitor badge and bottom-of-screen pointing
+- Choose a plant-card variation from the canvas (A–E) and build it
 - Gesture pictures: put a Gemini key in `tools/.gemini-key`, run `node tools/gemini-art.mjs hands`, review on the card (G); rerun single ones (`hands sun rain`) until they're right
 
 ## Next
+- Take-home page at six-hq.com/human-nature: each visitor's portrait, garden title, harvest and cartoon (from `visits/{id}`), plus where to find Sammy
+- Hall of fame of recent visitors (portraits + titles) between visits or on the time-out card
 - Plant discovery: a "what plant are you?" wheel each new visitor spins at the start (new species and families shipped in 1.4.0)
 - Plant character: angry storm mood (wind, dark sky) and how visitors trigger it
 - Plant character: generate the Garden Spirit with `tools/gemini-art.mjs character` (model sheet + calm/sunny/happy-rain/sad/asleep), then cut into parts and rig as a cutout puppet

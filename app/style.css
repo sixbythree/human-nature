@@ -1393,28 +1393,29 @@ body[data-show="true"] .info {
 .you-badge canvas { width: 4rem; height: 4.9rem; }
 
 /* ---------- The plant card ----------
-   Read top to bottom: what it is, where it is in its life, what it needs now,
-   one thing to learn, who planted it, and the one gesture to use. */
+   The plant's name, a real photo, what it needs now (sun and rain clocks), what it is,
+   and the one gesture to use. */
 
 .info {
   position: fixed;
   top: 0;
   left: 0;
-  width: 20rem;
-  padding: 0.85rem 0.95rem 0.75rem;
-  border-radius: 16px;
+  width: 16rem;
+  padding: 0.9rem 1rem 1rem;
+  border-radius: 14px;
   background: var(--panel);
   backdrop-filter: blur(10px);
-  box-shadow: 0 14px 34px rgb(40 50 30 / 20%);
+  box-shadow: 0 12px 30px rgb(40 50 30 / 18%);
   z-index: 4;
 }
+body[data-show="true"] .info { width: 20rem; }
 .info[hidden] { display: none; }
 .info [hidden] { display: none !important; }
 
 .info-close {
   position: absolute;
-  top: 0.35rem;
-  right: 0.35rem;
+  top: 0.4rem;
+  right: 0.4rem;
   width: 1.8rem;
   height: 1.8rem;
   padding: 0;
@@ -1425,123 +1426,57 @@ body[data-show="true"] .info {
   line-height: 1;
 }
 
-.info-head {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  padding-right: 1.4rem;
-}
-.info-photo {
-  flex: none;
-  margin: 0;
-}
-.info-photo img {
-  display: block;
-  width: 5.2rem;
-  height: 5.2rem;
-  object-fit: cover;
-  border-radius: 12px;
-  background: rgb(31 42 28 / 8%);
-  box-shadow: 0 0 0 1.5px rgb(31 42 28 / 12%);
-}
-.info-title { min-width: 0; }
-.info-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-  margin-bottom: 0.3rem;
-}
-.info-kind,
-.info-family {
+.info-kind {
+  display: inline-block;
+  margin-bottom: 0.35rem;
   padding: 0.1rem 0.5rem;
   border-radius: 999px;
-  font-size: 0.66rem;
-  font-weight: 700;
+  background: rgb(63 125 58 / 12%);
+  color: var(--good);
+  font-size: 0.68rem;
+  font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-.info-kind {
-  background: rgb(63 125 58 / 12%);
-  color: var(--good);
-}
-.info[data-kind="weed"] .info-kind,
 .info[data-bad="true"] .info-kind {
   background: rgb(194 73 43 / 12%);
   color: var(--bad);
 }
-.info-family {
-  background: color-mix(in srgb, var(--tint) 16%, transparent);
-  color: color-mix(in srgb, var(--tint) 75%, #1f2a1c);
-}
+
 .info-name {
   display: block;
   font-family: "Caveat", cursive;
-  font-size: 2rem;
-  line-height: 0.95;
+  font-size: 1.9rem;
+  line-height: 1;
 }
 .info-latin {
   display: block;
   margin-top: 0.15rem;
   color: var(--muted);
-  font-size: 0.76rem;
+  font-size: 0.78rem;
 }
 
-/* Life stages: dots joined by a line, the current one ringed. */
-.info-stages {
-  display: flex;
-  margin: 0.8rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-.info-stages li {
-  position: relative;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.2rem;
-  color: var(--muted);
-  font-size: 0.66rem;
-  font-weight: 600;
-}
-.info-stages li::before {
-  content: "";
-  position: absolute;
-  top: 0.36rem;
-  right: 50%;
+.info-photo { margin: 0.6rem 0 0; }
+.info-photo img {
+  display: block;
   width: 100%;
-  height: 2px;
-  background: var(--line);
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 10px;
+  background: rgb(31 42 28 / 8%);
 }
-.info-stages li:first-child::before { display: none; }
-.info-stages i {
-  position: relative;
-  width: 0.75rem;
-  height: 0.75rem;
-  border: 2px solid rgb(31 42 28 / 25%);
-  border-radius: 50%;
-  background: #fff;
+.info-photo figcaption {
+  margin-top: 0.25rem;
+  color: var(--muted);
+  font-size: 0.62rem;
 }
-.info-stages li[data-at="done"]::before,
-.info-stages li[data-at="now"]::before { background: var(--good); }
-.info-stages li[data-at="done"] i { border-color: var(--good); background: var(--good); }
-.info-stages li[data-at="now"] { color: var(--text); }
-.info-stages li[data-at="now"] i {
-  border-color: var(--good);
-  background: #ffc23a;
-  box-shadow: 0 0 0 3px rgb(63 125 58 / 22%);
-}
-.info-stages[data-over] li { filter: grayscale(1); opacity: 0.55; }
-.info-stages[data-over=""] li { filter: none; opacity: 1; }
 
 .info-status {
   margin: 0.6rem 0 0;
-  font-size: 0.88rem;
-  font-weight: 600;
-  line-height: 1.35;
+  font-size: 0.85rem;
+  font-weight: 500;
 }
 .info-status[data-tone="bad"] { color: var(--bad); }
-.info-status[data-tone="good"] { color: var(--good); }
 
 /* Sun and rain still needed, side by side. */
 .info-clocks {
@@ -1568,63 +1503,80 @@ body[data-show="true"] .info {
 .clock strong { display: block; font-size: 0.82rem; }
 
 .info-about {
-  margin: 0.6rem 0 0;
+  margin: 0.4rem 0 0;
   color: var(--muted);
-  font-size: 0.8rem;
-  line-height: 1.45;
-}
-
-.info-known-box {
-  margin: 0.55rem 0 0;
-  padding: 0.5rem 0.65rem 0.55rem;
-  border-left: 3px solid #ffc23a;
-  border-radius: 4px 10px 10px 4px;
-  background: rgb(255 194 58 / 13%);
-}
-.info-known-label {
-  display: block;
-  margin-bottom: 0.15rem;
-  color: #8a5d00;
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 0.82rem;
+  line-height: 1.5;
 }
 .info-known {
-  margin: 0;
+  margin: 0.45rem 0 0;
   font-size: 0.82rem;
-  line-height: 1.42;
+  line-height: 1.45;
 }
-
-.info-relatives {
-  margin: 0.5rem 0 0;
-  font-size: 0.76rem;
-  line-height: 1.4;
-  color: var(--muted);
-}
-.info-relatives strong { color: var(--text); }
-
-.info-by {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  margin: 0.5rem 0 0;
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-.info-by canvas { width: 2rem; height: 2.45rem; }
+.info-known:empty { display: none; }
 
 .info-hint {
   margin: 0.6rem 0 0;
-  padding-top: 0.5rem;
+  padding-top: 0.55rem;
   border-top: 1px solid var(--line);
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: 0.78rem;
+  font-weight: 500;
 }
-.info-credit {
-  margin: 0.3rem 0 0;
-  color: var(--muted);
-  font-size: 0.58rem;
+
+/* ---------- Where to find us, and the visitor's garden title ---------- */
+
+.contact {
+  position: fixed;
+  right: 0.9rem;
+  bottom: 0.9rem;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.7rem 0.4rem 0.4rem;
+  border-radius: 12px;
+  background: var(--panel);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 22px rgb(40 50 30 / 16%);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.contact[hidden] { display: none; }
+.contact-qr svg { display: block; width: 4.2rem; height: 4.2rem; background: #fff; border-radius: 6px; }
+body:not([data-stage="playing"]) .contact { display: none; }
+
+.controls-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  margin-top: 1rem;
+}
+.controls-bottom .controls-foot { margin: 0; flex: 1; }
+.controls-contact {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 13rem;
+  font-size: 0.78rem;
+  font-weight: 600;
   line-height: 1.3;
 }
-.info-credit:empty { display: none; }
+.controls-contact[hidden] { display: none; }
+.controls-contact svg { display: block; width: 5.5rem; height: 5.5rem; background: #fff; border-radius: 8px; }
+
+.goodbye-rank {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin: 0.6rem 0 0.4rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 14px;
+  background: rgb(255 194 58 / 18%);
+}
+.goodbye-rank p { display: grid; gap: 0.15rem; margin: 0; }
+.goodbye-rank strong { font-family: "Caveat", cursive; font-size: 2.6rem; line-height: 1; }
+.goodbye-cartoon { flex: none; width: 4.5rem; height: 5.5rem; }
+.goodbye-cartoon[hidden] { display: none; }

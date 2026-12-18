@@ -28,6 +28,12 @@ Version 1.4.0 · updated 2026-12-18
 - [x] Family beds with signs, first-bed family facts
 - [x] Plant card redesign for learning (stage track, status, clocks, Did you know, relatives/bed, planted by, one hint)
 - [x] Garden saved to disk by `tools/serve.mjs` (`saves/`, hourly backups)
+- [x] Finger-count pages fixed: any order works, the pinky can count (reach vs the longest finger + bend, vote over 0.4 s); live count on `D`
+- [x] Plant card rolled back to the 1.3 layout (photo, status, about, known-for, hint), keeping the sun/rain clocks; clock and "Well watered" now agree
+- [x] Five plant-card mockups on a design canvas (A rolled back, B countdown, C photo hero, D meters, E seed-packet tag): https://claude.ai/artifact/J5ivoxJwDMyKufnbDsva9g
+- [x] Two thumbs up ends a visit; garden titles (Top Harvester of the day, Seed Sower, Rain Maker, Sun Bringer, Bug Shooer, Weed Warrior, Garden Visitor) with the visitor's cartoon on the goodbye screen
+- [x] Welcome: the gesture guide opens for 10 s for each new visitor
+- [x] QR codes go to six-hq.com/human-nature (goodbye, corner, time-out card); Space on the opening skips in when nobody is seen
 - [x] Live stylized feed tested and dropped: rt-lcm SD-Turbo on the M1 Max was laggy and off-style; island-look filter also rejected; all downloads removed
 
 ## In progress / blocked on accounts
@@ -35,7 +41,9 @@ Version 1.4.0 · updated 2026-12-18
 - [ ] EmailJS IDs — blocks email option
 - [ ] Gemini billing — blocks painted portraits (free tier has 0 image quota)
 - [ ] Restart `npm run dev` so the disk-save server is running (the old `npx serve` doesn't save)
-- [ ] Live-camera test of this session's work: fan gust, 1–4 finger pages, visitor badge colours, pointing at the bottom of the screen
+- [ ] Live-camera test: fan gust, 1–4 finger pages (new counting), two thumbs up, visitor badge colours, pointing at the bottom of the screen
+- [ ] Pick a plant-card variation (canvas A–E) and build it
+- [ ] Build the take-home page at six-hq.com/human-nature (`?v=<visit id>`: portrait, title, harvest, contact)
 - [ ] Live-camera gesture test with real people — especially the new pose classifier; tune thresholds at the top of `app/gestures.js` from the `D` numbers
 
 ## Not started

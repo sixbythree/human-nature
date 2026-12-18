@@ -7,18 +7,18 @@ A field of plants tended with the body through a webcam (ml5 bodyPose + handPose
 - `app/take.html?v=<visitId>` — a visitor's take-home page; without `v`, a guide to every plant.
 
 ## Gestures
-Sun: O over the head, or hands on head · Rain: back of an open hand · Sow: hold an OK sign (other three fingers up) · Select/pick: pinch (other three fingers folded) or hover ~1.1 s with an open hand · Cut: karate chop · Look: fist drag · Choose seed: point and move (10 crops, keys 1–0) · Close the plant card: point, then fist · Time-out card: T (fist closes; 1–4 fingers turn pages) · Fan a hand over helpers: a gust knocks them over.
+Sun: O over the head, or hands on head · Rain: back of an open hand · Sow: hold an OK sign (other three fingers up) · Select/pick: pinch (other three fingers folded) or hover ~1.1 s with an open hand · Cut: karate chop · Look: fist drag · Choose seed: point and move (10 crops, keys 1–0) · Close the plant card: point, then fist · Time-out card: T (fist closes; 1–4 fingers turn pages, any order) · Leave: two thumbs up · Fan a hand over helpers: a gust knocks them over.
 
 ## Show flow
-opening (light mirror; body seen 2.5 s → 3-2-1 → filter snapshot + plain frame) → playing (Gemini paints in background; harvest tally; "I'm done" or 15 s absent) → goodbye (portrait/painting, haul, QR, email; 90 s) → opening.
+opening (light mirror; body seen 2.5 s → 3-2-1 → filter snapshot + plain frame; Space skips in when nobody is seen) → playing (gesture guide for 10 s; Gemini paints in background; two thumbs up, E, or 15 s absent ends it) → goodbye (portrait/painting, garden title + cartoon, haul, QR to `takeHomeBase?v=<id>` or the plain page without Firebase, email; 90 s) → opening. A contact QR (`contactUrl`) sits bottom-right while playing and on the time-out card.
 
 ## Plant character (`?mirror=character`, opt-in)
 `app/character.js` draws the visitor as a flat, ink-outlined 2D plant person driven by bodyPose points (green plant skin, stem neck and arms, leaf hands, leafy hair, a sprout that blooms; shirt colour sampled from the camera). One look (plant colour + flower) per visitor, reset on each new visit. Used in three places: the opening mirror (standing in a drawn garden; its snapshot is the portrait, Gemini still paints from the plain frame), the in-game "Show me" corner box, and big in the game's sky. In the sky it is the weather: sun → glows with rays and sparkles, eyes shut, open smile (replaces the sun disc while present); rain on a healthy garden → happy tears with the sun peeking out; rain when >~30% of plants are bad (weeds, dead, barren) → sad: brows, frown, heavier tears, drooping flower, storm cloud.
 
 ## Data (show's own Firebase project)
-- `visits/{12-char id}`: createdAt, day, portrait (JPEG data URL), portraitPainted (added later), fruit, seeds, sowed, cut. Get-only by id; no listing; create/update by anonymous auth.
+- `visits/{12-char id}`: createdAt, day, portrait (JPEG data URL), portraitPainted (added later), fruit, seeds, sowed, cut, title, acts (shooed, prayers, rain, sun, weeds). Get-only by id; no listing; create/update by anonymous auth.
 - `gardens/itp`: `{ data: JSON profile, savedAt }`, written every 30 s.
-- Local: `human-nature-show-garden-v1` (show), `human-nature-profile-v2` (normal), `human-nature-gemini-key`.
+- Local: `human-nature-best` (today's top harvest, for the Top Harvester title), `human-nature-show-garden-v1` (show), `human-nature-profile-v2` (normal), `human-nature-gemini-key`.
 
 ## External services
 iNaturalist + Wikipedia (snapshot at build time), Gemini image API (`gemini-2.5-flash-image` default, set in `show-config.js`), EmailJS, Firebase (Firestore + Anonymous auth), MediaPipe selfie segmenter (opening mirror).
@@ -26,7 +26,7 @@ iNaturalist + Wikipedia (snapshot at build time), Gemini image API (`gemini-2.5-
 ## Garden life (1.4.0)
 - **Plants** (`app/plants.js`): 10 sowable crops (tomato, pepper, eggplant, blueberry, strawberry, sunflower, pumpkin, basil, lavender, onion), wild raspberry and golden cherry tomato (bird seeds), aloe vera (a helper's gift), 4 weeds. `FAMILIES` maps each to a plant family.
 - **Family beds** (`script.js`): every second, same-family living crops within 0.32 (x) / 0.26 (z) of each other are chained into beds of 2+, drawn as tinted soil with a sign; the first bed of each family shows a fact.
-- **Plant card**: photo, kind + family chips, life-stage track, status, sun/rain clocks, about, "Did you know?" (`PLANT_INFO.knownFor`), relatives and bed, planted by, one gesture hint, photo credit.
+- **Plant card** (rolled back in 1.5.0): kind chip, name, latin, photo + credit, status, sun/rain clocks, about, known-for (`PLANT_INFO.knownFor`), one gesture hint.
 - **Helpers** (`app/helpers.js`): 18 named ITP characters (`app/characters/*.svg`, vectors only), up to 3–4 inside at a time; tasks wander / shoo / pick / weed / water / slide / picnic.
 - **Creatures** (`app/creatures.js`): birds, bees, ladybugs, butterflies, squirrel, ants; pests (caterpillars etc.) eat plants.
 - **Weather**: rain prayers succeed ~65% (+20% per miss); natural sun for 10–20 s every 40–80 s.

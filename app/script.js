@@ -355,6 +355,7 @@ function chop(sx) {
   sound.play("cut");
   tally.cut++;
   show.cut(p.species);
+  if (SPECIES[p.species].kind === "weed") show.act("weeds");
   hideInfo();
   if (p.dead) {
     // One chop clears every dead plant around it.
@@ -383,42 +384,24 @@ function hideInfo() {
   $("info").hidden = true;
 }
 
-// The life stages shown along the top of the card, and which one a plant is in.
-const CROP_STAGES = ["Seed", "Sprout", "Flower", "Fruit", "Ripe"];
-const WEED_STAGES = ["Seed", "Sprout", "Grown", "Spreading"];
-function stageOf(p) {
-  const sp = SPECIES[p.species];
-  if (sp.kind === "weed") return p.growth < 0.08 ? 0 : p.growth < 0.7 ? 1 : p.growth < 1 ? 2 : 3;
-  if (p.growth < 0.08) return 0;
-  if (p.growth < 0.7) return 1;
-  if (p.growth < 1) return 2;
-  return isRipe(p) ? 4 : 3;
-}
-
 function setText(id, text) {
   const el = $(id);
   if (el.textContent !== text) el.textContent = text;
   return el;
 }
 
+// The plant card: name, a real photo, what it's doing and needs (sun and rain clocks),
+// what it is, and the one thing to do.
 function renderInfo() {
   if (!infoPlant) return;
   const p = infoPlant;
   const sp = SPECIES[p.species];
   const d = describe(p);
-  const fam = FAMILIES[p.species];
-  const style = BED_STYLE[fam];
   const card = $("info");
-
-  // Header: photo, what it is, its family.
   setText("info-name", d.name);
   setText("info-latin", d.latin);
-  setText("info-kind", d.kind === "weed" ? "Weed" : sp.gift ? "Gift" : sp.wild ? "Wild" : "Crop");
-  const famEl = setText("info-family", style ? style.short : fam ? fam.replace(/ family.*/, "") : "");
-  famEl.style.setProperty("--tint", style ? style.tint : "#7a8a6a");
-  famEl.hidden = !fam;
+  setText("info-kind", d.kind === "weed" ? "Weed" : d.bad ? "Cut it down" : sp.gift ? "Gift" : sp.wild ? "Wild" : "Crop");
   card.dataset.bad = d.bad ? "true" : "false";
-  card.dataset.kind = d.kind;
 
   const real = PLANT_INFO[p.species];
   const photo = real?.photos[p.id % real.photos.length];
@@ -427,54 +410,15 @@ function renderInfo() {
     $("info-img").src = photo.src;
     $("info-img").alt = `A real ${d.name.toLowerCase()} plant`;
   }
-  setText("info-credit", photo ? `Photo: ${photo.credit.replace(/, uploaded by .*/, "").replace(/^\(c\) /, "")} · iNaturalist` : "");
+  setText("info-credit", photo ? `${photo.credit.replace(/, uploaded by .*/, "").replace(/^\(c\) /, "")} · iNaturalist` : "");
 
-  // Where it is in its life, then what's happening right now.
-  const stages = d.kind === "weed" ? WEED_STAGES : CROP_STAGES;
-  const now = stageOf(p);
-  const over = p.dead ? "dead" : p.barren ? "barren" : p.spent ? "spent" : "";
-  const key = `${p.species}|${now}|${over}`;
-  const list = $("info-stages");
-  if (list.dataset.key !== key) {
-    list.dataset.key = key;
-    list.dataset.over = over;
-    list.innerHTML = stages.map((label, i) => `<li data-at="${i < now ? "done" : i === now ? "now" : "todo"}"><i></i><span>${label}</span></li>`).join("");
-  }
   const bug = creatures.pests.find((x) => x.plant === p);
-  const status = bug ? `A ${bug.kind} is eating it! Karate chop to shoo it.` : d.kind === "weed" ? d.status : `${d.status} ${d.water}`.trim();
-  setText("info-status", status).dataset.tone = bug || d.bad ? "bad" : isRipe(p) ? "good" : "";
+  const status = bug ? `A ${bug.kind} is eating it! Karate chop to shoo it.` : `${d.status} ${d.water}`.trim();
+  setText("info-status", status).dataset.tone = bug ? "bad" : "";
   renderClocks(p);
-
-  // What to learn: what it is, one surprising fact, and its relatives in this garden.
   setText("info-about", d.about);
   setText("info-known", real ? real.knownFor : "");
-  $("info-known-box").hidden = !real?.knownFor;
-  const kin = Object.keys(SPECIES).filter((k) => k !== p.species && FAMILIES[k] === fam).map((k) => SPECIES[k].name);
-  const bed = beds.find((b) => b.family === fam && p.x >= b.x0 && p.x <= b.x1 && p.z >= b.z0 && p.z <= b.z1);
-  let rel = "";
-  if (fam) {
-    rel = `<strong>${fam.replace(" (succulents)", "")}</strong>`;
-    if (kin.length) rel += ` · relatives here: ${kin.join(", ")}`;
-    if (bed) rel += `. Growing in a ${bed.short.toLowerCase()} bed with ${bed.count - 1} other${bed.count === 2 ? "" : "s"}.`;
-    else if (sp.kind === "crop" && style) rel += ". Plant relatives close by to start a bed.";
-  }
-  const relEl = $("info-relatives");
-  if (relEl.innerHTML !== rel) relEl.innerHTML = rel;
-  relEl.hidden = !rel;
 
-  // Who planted it.
-  const by = p.by;
-  $("info-by").hidden = !by;
-  if (by) {
-    const pic = $("info-by-pic");
-    pic.hidden = !!by.bird;
-    const who = by.bird ? "bird" : by.name ? `n-${by.name}` : `${by.at}`;
-    if (!by.bird && pic.dataset.for !== who) helpers.portrait(pic, by.look, by.shirt, by.pants);
-    pic.dataset.for = who;
-    setText("info-by-text", by.bird ? "Brought by a bird" : by.name ? `Planted by ${by.name}` : visitor && by.at === visitor.at ? "Planted by you" : "Planted by a visitor");
-  }
-
-  // One thing you can do, then how to close.
   const keys = document.body.dataset.mode !== "camera";
   let hint;
   if (isRipe(p)) hint = keys ? "Click it again to pick the fruit." : "Point away, then back at it, to pick.";
@@ -504,9 +448,10 @@ function renderClocks(p) {
   if (p.growth < 1) { done = p.growth; sun = (1 - p.growth) / (sp.rate * grow); stage = "to grow up"; }
   else if (p.fruit < 1) { done = p.fruit; sun = (1 - p.fruit) / (RULES.ripenRate * grow); stage = "to ripen"; }
   else { el.hidden = true; return; }
-  const needRain = p.water < 0.45;
-  const rain = needRain ? (0.45 - p.water) / RULES.rainRate : 0;
-  const waterK = Math.min(1, p.water / 0.45);
+  // 0.4 is where describe() starts saying "Well watered", so the two never disagree.
+  const needRain = p.water < 0.4;
+  const rain = needRain ? (0.4 - p.water) / RULES.rainRate : 0;
+  const waterK = Math.min(1, p.water / 0.4);
   el.hidden = false;
   el.innerHTML =
     `<div class="clock">${clockSvg(done, "#ffc23a")}<span><strong>${fmtSecs(sun)} of sun</strong> ${stage}</span></div>` +
@@ -608,7 +553,7 @@ function drawDebug() {
   const lines = [
     `body ${st.bodySeen ? "seen" : "NOT SEEN"} · hands ${st.handsSeen} · running: ${st.active || "nothing"}${d.quiet > 0 ? ` (quiet ${d.quiet.toFixed(1)}s)` : ""}`,
     `sun: O ${d.o.o ? "YES" : "no"} · rays ${d.o.rays ? "YES" : "no"} · close-up rays ${d.handRays ? "YES" : "no"} · held ${(d.oTime || 0).toFixed(2)}s${d.o.seen.length ? ` · can't see ${d.o.seen.join(", ")}` : ""}`,
-    `rain: praying ${d.pray ? "YES" : "no"} · close-up praying ${d.handPray ? "YES" : "no"} · time-out T ${d.t ? "YES" : "no"}`,
+    `rain: praying ${d.pray ? "YES" : "no"} · close-up praying ${d.handPray ? "YES" : "no"} · time-out T ${d.t ? "YES" : "no"} · fingers up ${d.count ?? 0}`,
     `last gesture: ${d.lastEvent ? `${d.lastEvent.type}, ${ago}s ago` : "none yet"}`,
     `hover to select: ${dwellOn ? "on" : "off"}`,
     // Each hand: settled pose (raw this frame), finger bends index/middle/ring/pinky in degrees
@@ -646,6 +591,8 @@ function pick(p, by, name) {
 
 function onGesture(type, data) {
   // The time-out T works while paused too: it's how the gestures card (and its pause) closes.
+  // Two thumbs up: this visitor is done, whatever is open.
+  if (type === "thumbsUp") { if (SHOW && show.playing()) { closeControls(); hideInfo(); show.end(); } return; }
   if (type === "guide") { if (show.playing() || !$("controls").hidden) toggleControls(); return; }
   // A closed fist closes the gestures card and carries on (once it's been up a moment).
   if (type === "count") { if (!$("controls").hidden) showPage(data.n); return; }
@@ -1460,7 +1407,7 @@ const creatures = createCreatures({
     const name = SPECIES[pest.plant.species].name.toLowerCase();
     toast(`A ${pest.kind} is eating the ${name}! Karate chop near it to shoo it away.`, "bad");
   },
-  onShoo: (pest) => (tally.shooed++, sound.play("slipper"), setTimeout(() => sound.play("flee"), 250), toast(pest.kind === "beetle" ? "Shoo! The beetle flew off." : "Shoo! The caterpillar ran away.", "good")),
+  onShoo: (pest) => (tally.shooed++, show.act("shooed"), sound.play("slipper"), setTimeout(() => sound.play("flee"), 250), toast(pest.kind === "beetle" ? "Shoo! The beetle flew off." : "Shoo! The caterpillar ran away.", "good")),
   dropSeed: birdSeed,
 });
 
@@ -1699,7 +1646,8 @@ function updateSkyLuck(dt, praying, playerSun) {
     const chance = Math.min(1, RAIN_CHANCE + missedPrayers * RAIN_CHANCE_STEP);
     prayerAnswered = Math.random() < chance;
     tally.prayers++;
-    if (prayerAnswered) tally.answered++;
+    show.act("prayers");
+    if (prayerAnswered) { tally.answered++; show.act("rain"); }
     if (prayerAnswered) missedPrayers = 0;
     else {
       missedPrayers++;
@@ -1724,7 +1672,7 @@ function updateSkyLuck(dt, praying, playerSun) {
   }
   naturalSun += (naturalSunWant - naturalSun) * Math.min(1, dt * 0.8);
   updateGifts(dt);
-  if (playerSun) tally.sunYou += dt;
+  if (playerSun) { tally.sunYou += dt; show.act("sun", dt); }
   else if (naturalSun > 0.2) tally.sunSky += dt;
 }
 let lastRainWanted = false;
@@ -2285,8 +2233,11 @@ $("start-camera").addEventListener("click", async () => {
       onRestart: restartGarden,
       onPlaying: () => {
         hideInfo();
-        toast("Welcome to the ITP garden. Make a T with your hands to see how to grow it.", "good");
-        setTimeout(sunHint, 4500);
+        // Each new visitor sees every gesture first, big, like a welcome card. It closes by
+        // itself (or with a fist); the time-out T brings it back.
+        openControls(WELCOME_FOR, "Welcome! Here's how to grow the garden");
+        setTimeout(() => { if (show.playing()) toast("Make a T with your hands any time to see the gestures again. Two thumbs up when you're done.", "good"); }, WELCOME_FOR * 1000 + 600);
+        setTimeout(() => { if (show.playing()) sunHint(); }, WELCOME_FOR * 1000 + 6000);
         // The visitor gets their own character, drawn in the cast's style from how they look.
         // It marks what they plant, so everyone can see who planted what.
         setVisitor(null);
@@ -2294,6 +2245,11 @@ $("start-camera").addEventListener("click", async () => {
       },
       onOpening: () => { hideInfo(); setVisitor(null); },
       onGoodbye: () => { hideInfo(); setVisitor(null); },
+      drawCartoon: (canvas) => {
+        if (!visitor) return false;
+        helpers.portrait(canvas, visitor.look, visitor.shirt, visitor.pants);
+        return true;
+      },
     });
     await gestures.start();
     if (!SHOW) sunHint();
@@ -2312,24 +2268,38 @@ $("start-keys").addEventListener("click", () => {
   toast("Hold O for the sun and R for rain.");
 });
 
+// ---------- where to find us ----------
+// A small QR code in the corner while the garden is up, and a bigger one on the time-out card.
+function showContact() {
+  const url = window.showConfig?.contactUrl;
+  const svg = SHOW && url ? show.qrSvg(url) : "";
+  $("contact").hidden = !svg;
+  $("controls-contact").hidden = !svg;
+  if (svg) { $("contact-qr").innerHTML = svg; $("controls-qr").innerHTML = svg; }
+}
+if (document.readyState === "complete") showContact();
+else window.addEventListener("load", showContact);
+
 // ---------- gestures card (the time-out T, or G) ----------
 // A picture card of every gesture. It stays up for a while, or until the next T.
 // Opening it pauses the garden; closing it (another T, G, or after a while) carries on.
 const CONTROLS_FOR = 25;
+const WELCOME_FOR = 10;   // seconds the guide stays up for a new visitor
 let controlsTimer = null;
 function toggleControls() {
   if ($("controls").hidden) openControls();
   else closeControls();
 }
 let controlsOpenedAt = 0;
-function openControls() {
+function openControls(seconds = CONTROLS_FOR, title) {
   controlsOpenedAt = performance.now();
   if ($("controls").hidden) { sound.play("controls"); showPage(1, true); }
+  if (title) $("controls-title").textContent = title;
   $("controls").hidden = false;
   startCard($("controls"));
   if (!paused) setPaused(true, "guide");
   clearTimeout(controlsTimer);
-  controlsTimer = setTimeout(closeControls, CONTROLS_FOR * 1000);
+  controlsTimer = setTimeout(closeControls, seconds * 1000);
 }
 function closeControls() {
   clearTimeout(controlsTimer);

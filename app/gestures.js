@@ -33,7 +33,16 @@ export const TUNING = {
   swingWindow: 0.45,    // seconds a chop can take
   reachFrom: 0.4,       // screen height below which hands are stretched downward...
   reachStretch: 0.6,    // ...by this much, so the bottom of the screen is easy to reach
-  countHold: 0.45,      // seconds a finger count is held before it flips the card's page
+  countHold: 0.4,       // seconds a finger count must lead before it flips the card's page
+  countAgree: 0.7,      // …agreeing in this share of the frames in that time (jitter is fine)
+  countReach: 1.3,      // a counted finger's tip reaches past its knuckle by this (fold ratio)
+  countReachPinky: 1.15,
+  countShare: 0.8,      // …and at least this share of the furthest finger's reach
+  countBend: 110,       // …and bends less than this, in degrees
+  countBendPinky: 125,
+  // Two thumbs up ends the visit: both hands, thumb pointing up, the other fingers folded.
+  thumbsHold: 0.7,      // seconds both thumbs must be up
+  thumbReach: 0.55,     // thumb tip to its base, over the palm size (in the picture)
   fanWindow: 1.1,       // seconds a fan (open hand waved side to side) is read over
   fanTurns: 3,          // direction changes needed for a fan
   fanReach: 0.5,        // hand sizes each sweep of the fan has to travel
@@ -145,12 +154,14 @@ export function createGestures({ video, onEvent, onStatus, view }) {
   let prayMissing = 0;
   let tTime = 0;
   let tFired = false;
+  let thumbsTime = 0, thumbsFired = false;
   let pointHand = null;
   let raysAt = null, raysSeenAt = -10, prayAt = null;
   let sunEndedAt = -10;
   let lastSwing = -10;
   let lastFan = -10;
-  let countRaw = 0, countSince = 0, countFired = 0;
+  let countFired = 0;
+  const countLog = [];
   let sowHand = null;
   let seedHand = null;
   let lastSow = 0;
@@ -471,7 +482,28 @@ export function createGestures({ video, onEvent, onStatus, view }) {
     const f2 = PAIRS.map((pr) => fold(d2, [pr]));
     const out = f3.map((v, i) => v > TUNING.fingerOut || f2[i] > TUNING.fingerOut + 0.05);
     const tucked = f3.map((v, i) => v < TUNING.fingerIn && f2[i] < TUNING.fingerIn + 0.1);
-    return { pts, size, bend, fingers, straight, curled, touch, tipPalm, fold3, fold2, idxFold3, idxFold2, out, tucked, palm, pinchAt, facing: facing(hand, pts), has3D: !!hand.keypoints3D, score: hand.confidence ?? 1 };
+    // Counting fingers held up (for the time-out card's pages). "out" above is loose on
+    // purpose (it catches a hooked pointing finger), so a finger lowered only halfway still
+    // reads as out, and counts would only ever go up. Here a finger is up when it reaches
+    // nearly as far as the hand's furthest finger AND isn't bent hard. The pinky is short and
+    // rarely held dead straight, so it gets an easier bar.
+    const reach = f3.map((v, i) => Math.max(v, f2[i]));
+    const most = Math.max(...reach);
+    const up = reach.map((r, i) => {
+      const minReach = i === 3 ? TUNING.countReachPinky : TUNING.countReach;
+      const maxBend = i === 3 ? TUNING.countBendPinky : TUNING.countBend;
+      return r > minReach && r > most * TUNING.countShare && bend[i] < maxBend;
+    });
+    // Thumb up: the four fingers folded, the thumb reaching out and pointing up (v grows
+    // downward), its tip above every finger knuckle.
+    const palm2 = Math.max(1e-6, d2(0, 9));
+    const tdx = pts[4].u - pts[2].u;
+    const tdy = pts[2].v - pts[4].v;
+    const knuckleTop = Math.min(pts[5].v, pts[9].v, pts[13].v, pts[17].v);
+    const thumbUp = tucked.filter(Boolean).length >= 3 && !up.some(Boolean)
+      && d2(4, 2) / palm2 > TUNING.thumbReach && tdy > Math.abs(tdx) * aspect * 1.2
+      && pts[4].v < knuckleTop - 0.15 * palm2;
+    return { pts, size, bend, fingers, straight, curled, touch, tipPalm, fold3, fold2, idxFold3, idxFold2, out, tucked, up, thumbUp, palm, pinchAt, facing: facing(hand, pts), has3D: !!hand.keypoints3D, score: hand.confidence ?? 1 };
   }
 
   // One raw pose from one frame. `touching` has hysteresis, so it's passed in.
@@ -492,6 +524,8 @@ export function createGestures({ video, onEvent, onStatus, view }) {
     const othersDown = others.filter((s) => s !== "straight").length;
     const othersCurled = others.filter((s) => s === "curled").length;
     const indexTucked = info.bend[0] > TUNING.indexTucked || info.tipPalm < TUNING.tipInPalm;
+    // A thumbs-up is folded like a fist; keep it from starting a drag.
+    if (info.thumbUp && !dragging) return "unclear";
     if (fistShape) return "fist";
     if (touching && !indexTucked) {
       if (othersUp >= 2 && middle === "straight") return "ok";
@@ -737,6 +771,22 @@ export function createGestures({ video, onEvent, onStatus, view }) {
     }
     const tForming = tTime > 0;
 
+    // Two thumbs up: the visitor is done.
+    const thumbs = tracked.filter((tr) => !tr.lost && t - tr.t < 0.25 && tr.info?.thumbUp).length;
+    if (thumbs >= 2) {
+      thumbsTime += dt;
+      if (thumbsTime > TUNING.thumbsHold && !thumbsFired) {
+        thumbsFired = true;
+        if (active === "drag") endDrag(t);
+        else if (active && active !== "sun" && active !== "rain") endActive(t, 0);
+        emit("thumbsUp");
+      }
+    } else {
+      thumbsTime = Math.max(0, thumbsTime - dt);
+      if (thumbsTime === 0) thumbsFired = false;
+    }
+    state.debug.thumbs = thumbs;
+
     // Sun: hold an O over your head, or spread your open hands like rays.
     // The O wins over everything: forming it stops rain or a drag.
     const bodySun = bodyFresh && checkO();
@@ -862,11 +912,24 @@ export function createGestures({ video, onEvent, onStatus, view }) {
     }
     // Counting fingers (1 to 4 held up, thumb not counted), for flipping pages of the
     // gestures card. Fires once each time a new count has been held for a moment.
-    const counter = tracked.find((tr) => t - tr.t < 0.25 && tr.info);
-    const n = counter ? counter.info.out.filter(Boolean).length : 0;
-    if (n !== countRaw) { countRaw = n; countSince = t; }
-    if (n >= 1 && n !== countFired && t - countSince > TUNING.countHold) { countFired = n; onEvent("count", { n }); }
-    if (!counter || n === 0) countFired = 0;
+    // Any order works: the count that wins most of the last moment's frames is the one shown,
+    // so a flicker while fingers move doesn't restart the wait. With two hands up, the hand
+    // showing more fingers counts.
+    const counters = tracked.filter((tr) => t - tr.t < 0.25 && tr.info);
+    const n = counters.reduce((m, tr) => Math.max(m, tr.info.up.filter(Boolean).length), 0);
+    countLog.push({ t, n });
+    while (countLog.length && t - countLog[0].t > TUNING.countHold) countLog.shift();
+    const spanOk = countLog.length > 3 && t - countLog[0].t > TUNING.countHold * 0.85;
+    if (spanOk) {
+      const votes = [0, 0, 0, 0, 0];
+      for (const c of countLog) votes[c.n]++;
+      const lead = votes.indexOf(Math.max(...votes));
+      if (votes[lead] >= countLog.length * TUNING.countAgree) {
+        if (lead >= 1 && lead !== countFired) onEvent("count", { n: lead });
+        countFired = lead;
+      }
+    }
+    state.debug.count = n;
     // While pointing, the fingertip of the hand as it's drawn on screen (the drawn hand is
     // shrunk around the palm), so the pick lands exactly where you see your finger.
     if (active === "point" && pointHand) {

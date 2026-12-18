@@ -81,7 +81,7 @@ export async function restoreGarden(localSavedAt) {
 // ---------- the visit ----------
 
 function freshVisit() {
-  return { id: newId(), startedAt: Date.now(), portrait: null, painted: null, paintFailed: false, saved: false, fruit: {}, seeds: {}, sowed: {}, cut: {} };
+  return { id: newId(), startedAt: Date.now(), portrait: null, painted: null, paintFailed: false, saved: false, fruit: {}, seeds: {}, sowed: {}, cut: {}, acts: { shooed: 0, prayers: 0, rain: 0, sun: 0, weeds: 0 } };
 }
 const add = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
 
@@ -94,6 +94,46 @@ export function harvest(species, count, seeds) {
 export function sowed(species) { if (stage === "playing" && visit) add(visit.sowed, species); }
 export function cut(species) { if (stage === "playing" && visit) add(visit.cut, species); }
 export const playing = () => !SHOW || stage === "playing";
+// Other things a visitor does, for their garden title: shooed, prayers, rain (answered), sun
+// (seconds), weeds.
+export function act(kind, n = 1) { if (stage === "playing" && visit) visit.acts[kind] = (visit.acts[kind] || 0) + n; }
+// Two thumbs up (or the "I'm done" button) ends the visit.
+export function end() { toGoodbye(); }
+
+// ---------- the visitor's garden title ----------
+// Everyone leaves with a title for how they tended the garden. "Top harvester" is measured
+// against everyone else today, kept on this computer.
+const BEST_KEY = "human-nature-best";
+function todaysBest() {
+  try {
+    const b = JSON.parse(localStorage.getItem(BEST_KEY) || "null");
+    return b && b.day === new Date().toISOString().slice(0, 10) ? b.n : 0;
+  } catch { return 0; }
+}
+function gardenTitle(v) {
+  const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+  const picked = sum(v.fruit);
+  const sown = sum(v.sowed);
+  const a = v.acts;
+  const best = todaysBest();
+  const kinds = Object.keys(v.fruit).filter((k) => v.fruit[k] > 0).length;
+  if (picked > 0 && picked > best) {
+    try { localStorage.setItem(BEST_KEY, JSON.stringify({ day: new Date().toISOString().slice(0, 10), n: picked })); } catch {}
+    return { name: "Top Harvester", why: best ? `${picked} fruit: the most anyone has picked today.` : `${picked} fruit: the first harvest of the day.` };
+  }
+  // Otherwise the thing they did most, each weighed so one of anything counts about the same.
+  const scores = [
+    { name: "Harvest Keeper", n: picked / 3, why: `You picked ${picked} fruit${kinds > 1 ? ` from ${kinds} kinds of plant` : ""}.` },
+    { name: "Seed Sower", n: sown / 3, why: `You planted ${sown} seeds for the next visitors.` },
+    { name: "Rain Maker", n: a.rain / 1.5 + a.prayers / 4, why: a.rain ? `${a.rain} of your rain prayers were answered.` : `You prayed for rain ${a.prayers} times.` },
+    { name: "Sun Bringer", n: a.sun / 15, why: `You held the sun up for ${Math.round(a.sun)} seconds.` },
+    { name: "Bug Shooer", n: a.shooed / 1.5, why: `You chased off ${a.shooed} hungry bug${a.shooed === 1 ? "" : "s"}.` },
+    { name: "Weed Warrior", n: a.weeds / 1.5, why: `You cut down ${a.weeds} weed${a.weeds === 1 ? "" : "s"}.` },
+  ].sort((x, y) => y.n - x.n);
+  if (scores[0].n >= 0.5) return scores[0];
+  return { name: "Garden Visitor", why: "You stopped by and kept the garden company." };
+}
+
 
 function fruitWords(species, n) {
   const names = FRUIT_NAMES[species] || [SPECIES[species]?.name.toLowerCase(), SPECIES[species]?.name.toLowerCase()];
@@ -171,10 +211,16 @@ async function onPainted(v) {
 async function toGoodbye() {
   if (stage !== "playing") return;
   setStage("goodbye");
+  // Their cartoon (the character drawn from how they look), before the garden lets it go.
+  $("goodbye-cartoon").hidden = !hooks.drawCartoon?.($("goodbye-cartoon"));
   hooks.onGoodbye?.();
   goodbyeLeft = cfg().goodbyeFor || 90;
   const v = visit;
   showPortrait(v);
+  const title = gardenTitle(v);
+  $("goodbye-rank-name").textContent = title.name;
+  $("goodbye-rank-why").textContent = title.why;
+  v.title = title.name;
   const fruit = Object.entries(v.fruit).filter(([, n]) => n > 0);
   const seeds = Object.entries(v.seeds).filter(([, n]) => n > 0);
   $("goodbye-haul").innerHTML = fruit.length
@@ -197,23 +243,33 @@ async function toGoodbye() {
       seeds: v.seeds,
       sowed: v.sowed,
       cut: v.cut,
+      title: v.title,
+      acts: v.acts,
     });
     v.saved = true;
     if (v.painted) await d.collection("visits").doc(v.id).update({ portraitPainted: v.painted });
     if (visit !== v) return;
-    if (window.qrcode) {
-      const qr = qrcode(0, "M");
-      qr.addData(url);
-      qr.make();
-      $("goodbye-qr").innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
-    }
+    $("goodbye-qr").innerHTML = qrSvg(url);
     $("goodbye-link-state").textContent = "Scan to take it home";
     v.url = url;
   } catch (e) {
-    console.error(e);
-    $("goodbye-link-state").textContent = "Your take-home page couldn't be saved. Ask us at the table.";
+    // Not saved (no Firebase yet): the code still goes to the project's page, so they can
+    // find the garden and us.
+    console.warn(e);
+    if (visit !== v) return;
+    $("goodbye-qr").innerHTML = qrSvg(cfg().takeHomeBase);
+    $("goodbye-link-state").textContent = "Scan to find the garden and us";
     $("goodbye-email").hidden = true;
   }
+}
+
+// A QR code as an SVG string (empty if the QR library hasn't loaded).
+export function qrSvg(url) {
+  if (!url || !window.qrcode) return "";
+  const qr = qrcode(0, "M");
+  qr.addData(url);
+  qr.make();
+  return qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
 }
 
 async function sendEmail(e) {
@@ -328,7 +384,11 @@ export async function begin(g, h = {}) {
     if (e.key === "R" && e.shiftKey) hooks.onRestart?.();
     else if (k === "e" && stage === "playing") toGoodbye();
     else if (k === "n") toOpening();
-    else if (k === " " && stage === "opening") { seenFor = 3; }
+    else if (k === " " && stage === "opening") {
+      // Skip the wait; with nobody in view (operator testing), go straight into the garden.
+      if (gestures?.state?.bodyPts?.left_shoulder) seenFor = 3;
+      else toPlaying();
+    }
   });
   toOpening();
   $("opening-sub").textContent = "Waking up the garden…";
