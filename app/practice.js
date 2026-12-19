@@ -16,6 +16,10 @@ const ALL_STEPS = [
 const STUCK = 15;   // seconds on one step before it moves on by itself
 const FADE = 0.45;  // seconds a done card takes to fade out before the next one fades in
 const NICE = 3;     // seconds between a gesture done and the next step (a breather; the next one is named)
+// "Skip practice" sits in the middle of the screen, right where a new visitor's hands are
+// after their thumbs up: hovering there skipped the whole round before they saw it. So the
+// button can't be hovered for this long at the start (waving twice or a click still work).
+const SKIP_GRACE = 5;
 
 export function createPractice({ $, sound, onDone, skip = [], peaceGuide = false }) {
   // Steps left out for this show (sowing, when the helpers plant instead). With peaceGuide
@@ -27,6 +31,7 @@ export function createPractice({ $, sound, onDone, skip = [], peaceGuide = false
   let tryingAt = -10;
   let doneAt = -1;   // t when the current step was done, or -1
   let raf = 0;
+  let elapsed = 0;   // seconds since the round started
 
   const el = $("practice");
   const cv = $("practice-pic");
@@ -84,6 +89,8 @@ export function createPractice({ $, sound, onDone, skip = [], peaceGuide = false
 
   return {
     start() {
+      elapsed = 0;
+      $("practice-skip").dataset.dwellOff = "true";
       el.hidden = false;
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(draw);
@@ -105,6 +112,8 @@ export function createPractice({ $, sound, onDone, skip = [], peaceGuide = false
     tick(dt, seen) {
       if (step < 0) return;
       t += dt;
+      elapsed += dt;
+      if (elapsed > SKIP_GRACE) delete $("practice-skip").dataset.dwellOff;
       const anim = STEPS[step].anim;
       // While they're mid-gesture the card goes see-through, and comes back a moment after.
       // (Not in the first moment of a step, so they can read it first.)

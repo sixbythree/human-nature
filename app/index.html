@@ -252,15 +252,35 @@
   <aside id="contact" class="contact" hidden><div id="contact-qr" class="contact-qr"></div><span>Every<br>gardener</span></aside>
 
   <pre id="debug-text" class="debug-text" hidden></pre>
+  <!-- The hidden photobooth (booth.js): hold the pointer on 370 Jay St. -->
+  <section id="booth" class="booth" hidden aria-label="Photobooth">
+    <div class="booth-frame">
+      <h2 class="booth-title">ITP digi-garden photobooth</h2>
+      <div class="booth-main">
+        <div class="booth-camwrap">
+          <canvas id="booth-cam" class="booth-cam" aria-hidden="true"></canvas>
+          <div id="booth-count" class="booth-count" aria-live="assertive"></div>
+        </div>
+        <div class="booth-side">
+          <div id="booth-slots" class="booth-slots"></div>
+          <div id="booth-result" class="booth-result" hidden><img id="booth-strip" alt="Your photobooth strip"></div>
+        </div>
+      </div>
+      <p class="booth-say" aria-live="polite"><strong id="booth-say"></strong><span id="booth-sub"></span></p>
+    </div>
+    <div id="booth-flash" class="booth-flash" aria-hidden="true"></div>
+  </section>
   <aside id="practice" class="practice" hidden aria-live="polite">
     <span id="practice-step" class="practice-step"></span>
     <canvas id="practice-pic"></canvas>
     <h3 id="practice-title"></h3>
     <p id="practice-how"></p>
     <div id="practice-dots" class="practice-dots"></div>
-    <button id="practice-skip" class="practice-skip" type="button" data-dwell>Skip practice <span class="fine">wave twice, or hover here</span></button>
+    <button id="practice-skip" class="practice-skip" type="button" data-dwell data-dwell-time="2">Skip practice <span class="fine">wave twice, or hover here</span></button>
   </aside>
   <div id="thumbs-meter" class="thumbs-meter" hidden><canvas id="thumbs-pic" width="200" height="140"></canvas><div><span id="thumbs-text">Keep your thumbs up…</span><i><b id="thumbs-fill"></b></i></div></div>
+  <!-- Visit recording (K): a small dot, bottom left. Grey when armed, red while recording. -->
+  <div id="rec-dot" class="rec-dot" data-state="off" aria-hidden="true"></div>
   <div id="away-banner" class="away-banner" hidden><strong>Anyone there?</strong><span id="away-text"></span></div>
   <aside id="visit-panel" class="visit-panel" hidden>
     <span class="hud-label">Your harvest</span>
@@ -293,11 +313,13 @@
           <p><span class="hud-label">Your garden title</span><strong id="goodbye-rank-name"></strong><span id="goodbye-rank-why"></span></p>
         </div>
         <div id="goodbye-haul" class="goodbye-haul"></div>
+        <!-- The code is the one thing people should do here: big, bright, and says "scan". -->
         <div class="goodbye-take">
           <div id="goodbye-qr" class="goodbye-qr"></div>
-          <div>
+          <div class="goodbye-scan">
             <p id="goodbye-link-state" class="goodbye-link-state"></p>
-            <p class="fine">Save your picture, your garden title and the plants you harvested. You'll be in the gallery of every gardener.</p>
+            <p class="goodbye-scan-how"><span aria-hidden="true">📱</span> Open your phone camera and point it at the code</p>
+            <p class="goodbye-scan-what">Your picture, title and harvest, to keep</p>
             <form id="goodbye-email" class="goodbye-email" hidden>
               <label for="email-input" class="fine">Or get the link by email</label>
               <div class="email-row">

@@ -49,6 +49,11 @@
     footer { margin-top: 3rem; color: var(--muted); font-size: 0.78rem; }
     .state { color: var(--muted); }
     /* Stay in the garden: a rating, name, email and updates opt-in (saved privately). */
+    .booth-strip { margin: 1.6rem 0 0; padding: 1.2rem; border-radius: 18px; background: #fdfcf6; box-shadow: 0 6px 20px rgb(40 50 30 / 8%); text-align: center; }
+    .booth-strip[hidden] { display: none; }
+    .booth-strip h2 { margin: 0 0 0.8rem; }
+    .booth-strip img { display: block; width: min(320px, 80%); margin: 0 auto; border-radius: 8px; box-shadow: 0 10px 26px rgb(0 0 0 / 18%); }
+    .booth-strip a { display: inline-block; margin-top: 0.9rem; padding: 0.6rem 1.1rem; border-radius: 999px; background: var(--text); color: #fdfcf6; text-decoration: none; font-weight: 500; }
     .stay { margin: 1.6rem 0 0; padding: 1.3rem 1.3rem 1.4rem; border-radius: 18px; background: #fdfcf6; box-shadow: 0 6px 20px rgb(40 50 30 / 8%); }
     .stay[hidden] { display: none; }
     .stay h2 { margin: 0 0 0.3rem; }
@@ -94,6 +99,11 @@
       <strong id="gt-name"></strong>
       <p id="gt-why"></p>
     </div>
+    <section id="booth-strip" class="booth-strip" hidden>
+      <h2>Your photobooth strip</h2>
+      <img id="booth-strip-img" alt="Your photobooth strip from the ITP digi-garden photobooth">
+      <a id="booth-strip-save" download="human-nature-photobooth.jpg" href="#">Save your strip</a>
+    </section>
     <form id="stay" class="stay" hidden novalidate>
       <h2>Stay in the garden</h2>
       <p class="sub">How was your time in the garden? Rate it, and leave your email if you'd like to hear when Human Nature grows.</p>

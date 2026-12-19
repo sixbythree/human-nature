@@ -40,6 +40,11 @@ window.showConfig = Object.freeze({
   leaveGesture: true,
   // A hand held near the left or right edge of the screen moves the field that way.
   edgePan: true,
+  // Each visit recorded as a video to the Downloads folder: press K once and share this tab
+  // (Chrome launched with --auto-accept-this-tab-capture skips the prompt). Recording starts
+  // with the two thumbs up and stops when the visitor leaves, or after recordMax seconds.
+  recordVisits: true,
+  recordMax: 90,
   // Praying hands always bring rain (false: the classic game's chance, which can say no).
   rainAlways: true,
 });

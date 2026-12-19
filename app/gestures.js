@@ -97,7 +97,7 @@ export const TUNING = {
   pointHold: 0.1,       // extra seconds pointing (or making a peace sign) before it counts
   pointRelease: 0.25,   // seconds without it before it ends (a peace sign then chooses the seed)
   tHold: 0.5,           // seconds the time-out T must be held to show the gestures
-  peaceHold: 0.6,       // seconds a peace sign must be held to show the gestures (the show)
+  peaceHold: 0.45,      // seconds a peace sign must be held to show the gestures (the show)
   palmHold: 0.5,        // seconds one open hand held still counts as a resting palm
   palmStill: 0.8,       // …moving less than this many hand sizes
   dupGap: 0.45,         // two hands found this close (hand sizes) are one hand found twice
@@ -641,6 +641,13 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     // Fingers reaching out but not read as straight (edge-on flat hand): open.
     if (fingersOut && info.straight < 3 && !touching && index !== "straight") return "open";
     if (index === "straight" && middle === "straight" && ring !== "straight" && pinky !== "straight" && (ring === "curled" || pinky === "curled") && !touching) return "peace";
+    // A relaxed peace sign (fingers a little bent, a ring finger half down, the thumb out or
+    // holding the others): index and middle clearly reaching out, ring and pinky not, and at
+    // least one of those two folded back. Checked before the point, which it would read as.
+    const [iOut0, mOut0, rOut0, pOut0] = info.out;
+    const [, , rIn0, pIn0] = info.tucked;
+    if (!touching && (iOut0 || index === "straight") && mOut0 && !rOut0 && !pOut0
+      && ring !== "straight" && pinky !== "straight" && (rIn0 || pIn0 || ring === "curled" || pinky === "curled")) return "peace";
     if (index === "straight" && middle !== "straight" && othersCurled >= 2 && !touching) return "point";
     // The same two by reach, for a hooked or turned finger the bend angles miss: the index
     // (and for peace, the middle) out past its knuckle, the rest folded back.
@@ -905,6 +912,9 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
       if (tTime === 0) tFired = false;
     }
     const tForming = tTime > 0;
+    // For the on-screen meter (the show): how far along a peace-sign hold is.
+    state.guideProgress = peaceUp && !tFired ? Math.min(1, tTime / TUNING.peaceHold) : 0;
+    state.debug.guide = { peace: tracked.filter((tr) => !tr.lost && tr.peace).length, raw: tracked.filter((tr) => !tr.lost && tr.rawPose === "peace").length };
 
     // Two thumbs up, from one person (two hands of about the same size, near each other):
     // starts a shift, or, during one, ends it.

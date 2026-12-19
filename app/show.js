@@ -17,6 +17,7 @@ import { SPECIES } from "./plants.js";
 import { FRUIT_NAMES } from "./farm.js";
 import { drawThumbsUp, drawHand, POSES } from "./hand-art.js";
 import { makeCard, download } from "./card.js";
+import { createRecorder } from "./recorder.js";
 
 export const SHOW = !new URLSearchParams(location.search).has("classic");
 if (SHOW) document.body.dataset.show = "true";
@@ -324,7 +325,11 @@ function resetOpeningText() {
   $("opening-cta").dataset.ready = String(ready);
 }
 
+// Each visit as a video (K arms it once; see recorder.js).
+let recorder = null;
+
 function toOpening(keepLock = false) {
+  recorder?.stop();
   if (!keepLock) gestures?.unlock?.();
   visit = freshVisit();
   resetKeepForm();
@@ -338,6 +343,7 @@ function toOpening(keepLock = false) {
 function toPlaying() {
   goneFor = 0;
   setStage("playing");
+  recorder?.start(visit?.id);
   renderTally();
   hooks.onPlaying?.();
 }
@@ -385,6 +391,7 @@ async function onPainted(v) {
 
 async function toGoodbye() {
   if (stage !== "playing") return;
+  recorder?.stop();
   gestures?.unlock?.();      // the next person's two thumbs up locks on
   setStage("goodbye");
   goneFor = 0;
@@ -434,7 +441,7 @@ async function toGoodbye() {
     if (v.painted) await d.collection("visits").doc(v.id).update({ portraitPainted: v.painted, thumbPainted: await thumbOf(v.painted) });
     if (visit !== v) return;
     $("goodbye-qr").innerHTML = qrSvg(url);
-    $("goodbye-link-state").textContent = "Scan to take it home";
+    $("goodbye-link-state").textContent = "Scan me!";
     v.url = url;
   } catch (e) {
     // Not saved (no Firebase yet): the code still goes to the project's page, so they can
@@ -442,7 +449,7 @@ async function toGoodbye() {
     console.warn(e);
     if (visit !== v) return;
     $("goodbye-qr").innerHTML = qrSvg(cfg().gardenersUrl || cfg().takeHomeBase);
-    $("goodbye-link-state").textContent = "Scan to see every gardener";
+    $("goodbye-link-state").textContent = "Scan me!";
     $("goodbye-email").hidden = true;
   }
 }
@@ -495,7 +502,7 @@ function dwell(dt, c) {
     const x = c.x * window.innerWidth;
     const y = c.y * window.innerHeight;
     for (const el of document.querySelectorAll("[data-dwell]")) {
-      if (el.closest("[hidden]")) continue;
+      if (el.closest("[hidden]") || el.dataset.dwellOff === "true") continue;
       const r = el.getBoundingClientRect();
       if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) over = el;
     }
@@ -563,7 +570,7 @@ export function frame(dt, c) {
   if (stage === "opening") $("away-banner").hidden = true;
   // How to leave: in the corner while playing (not during the practice round), the gesture
   // drawn moving; it lights up while someone holds it.
-  const leaving = cfg().leaveGesture !== false && stage === "playing" && !hooks.practicing?.();
+  const leaving = cfg().leaveGesture !== false && stage === "playing" && !hooks.practicing?.() && !hooks.inBooth?.();
   $("done-button").hidden = !leaving;
   if (leaving) {
     const cv = $("exit-pic");
@@ -603,16 +610,22 @@ function drawThumbsPic(kind) {
   const ctx = cv.getContext("2d");
   ctx.clearRect(0, 0, cv.width, cv.height);
   if (kind === "hand") drawHand(ctx, { x: 100, y: 130, size: 40, side: "right", pose: POSES.rock });
+  else if (kind === "peace") drawHand(ctx, { x: 100, y: 130, size: 40, side: "right", pose: POSES.peace });
   else drawThumbsUp(ctx, 100, 126, 40);
   thumbsPicDrawn = kind;
 }
 function thumbsMeter(st) {
+  // The photobooth uses thumbs up and 🤘 for its own things and says so itself.
+  if (hooks.inBooth?.()) { $("thumbs-meter").hidden = true; return; }
   const starting = st?.thumbsStarting;
   // Ending: two thumbs up, or rock on 🤘, whichever is further along.
   const hand = !starting && (st?.exitProgress || 0) > (st?.thumbsProgress || 0);
-  const k = hand ? st.exitProgress : st?.thumbsProgress || 0;
+  let k = hand ? st.exitProgress : st?.thumbsProgress || 0;
+  // A peace sign being held (opens the guide): the same meter, so they know to keep holding.
+  const peace = !starting && stage === "playing" && (st?.guideProgress || 0) > k;
+  if (peace) k = st.guideProgress;
   // Starting counts on the opening and goodbye screens; finishing only while playing.
-  const show = k > 0.08 && (starting ? stage === "opening" : stage === "playing" && !hooks.practicing?.());
+  const show = k > 0.08 && (starting ? stage === "opening" : stage === "playing" && (peace || !hooks.practicing?.()));
   // A thumbs-up held too far back (close to the body) doesn't count: say so, for a moment.
   const t = performance.now() / 1000;
   if (stage === "opening" && st?.farThumbs > 0) farThumbAt = t;
@@ -626,8 +639,8 @@ function thumbsMeter(st) {
     return;
   }
   if (!show) return;
-  drawThumbsPic(hand ? "hand" : "thumbs");
-  $("thumbs-text").textContent = starting ? "Hold it… starting your visit" : hand ? "Keep rocking 🤘 to finish your visit…" : "Keep both thumbs up to finish your visit…";
+  drawThumbsPic(peace ? "peace" : hand ? "hand" : "thumbs");
+  $("thumbs-text").textContent = starting ? "Hold it… starting your visit" : peace ? "Keep holding your peace sign… opening the guide" : hand ? "Keep rocking 🤘 to finish your visit…" : "Keep both thumbs up to finish your visit…";
   $("thumbs-fill").style.width = `${Math.round(k * 100)}%`;
 }
 
@@ -640,6 +653,9 @@ export async function begin(g, h = {}) {
   document.body.dataset.show = "true";
   if (!geminiKey()) console.warn("No Gemini key on this computer: portraits won't be painted. Open once with ?show&gemini=KEY");
   opening = { canvas: $("opening-canvas"), ctx: $("opening-canvas").getContext("2d") };
+  if (cfg().recordVisits !== false && navigator.mediaDevices?.getDisplayMedia && window.MediaRecorder) {
+    recorder = createRecorder({ say: toast, maxSeconds: () => cfg().recordMax || 90 });
+  }
   $("done-button").addEventListener("click", () => toGoodbye());
   $("next-button").addEventListener("click", () => toOpening());
   $("goodbye-email").addEventListener("submit", sendEmail);
@@ -651,6 +667,7 @@ export async function begin(g, h = {}) {
     else if (k === "e" && stage === "playing") toGoodbye();
     else if (k === "n") toOpening();
     else if (k === "l") downloadKeepList();
+    else if (k === "k" && !e.repeat) recorder ? recorder.toggleArm() : toast("Visit recording isn't available in this browser");
     // On the goodbye screen, Enter or Space is "Next person" (back to the start screen).
     else if ((k === " " || e.key === "Enter") && stage === "goodbye" && !e.repeat) { e.preventDefault(); toOpening(); }
     else if (k === " " && stage === "opening") {
@@ -713,6 +730,24 @@ export async function deleteVisit(id) {
   const d = await db();
   if (!d) throw new Error("not set up");
   await d.collection("visits").doc(id).delete();
+}
+
+// The photobooth strip (booth.js), saved with this visit so it shows on their own page. One
+// per visit: a new strip replaces the last. Kept apart from the visit (which the gallery reads)
+// so the gallery stays small.
+export async function saveBooth(strip) {
+  const v = visit;
+  if (!v) throw new Error("no visit");
+  const d = await db();
+  if (!d) throw new Error("not set up");
+  await d.collection("booth").doc(v.id).set({ strip, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+  v.booth = true;
+}
+export async function loadBooth(id) {
+  const d = await db();
+  if (!d) return null;
+  const snap = await d.collection("booth").doc(id).get();
+  return snap.exists ? snap.data().strip : null;
 }
 
 // Sign-ups from each visitor's own page: name, email, rating (0 = none, 1–5) and whether they

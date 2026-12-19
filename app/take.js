@@ -4,7 +4,7 @@
 import { PLANT_INFO } from "./plant-info.js";
 import { SPECIES } from "./plants.js";
 import { FRUIT_NAMES } from "./farm.js";
-import { watchVisit, saveSignup } from "./show.js";
+import { watchVisit, saveSignup, loadBooth } from "./show.js";
 import { makeCard } from "./card.js";
 
 const $ = (id) => document.getElementById(id);
@@ -87,6 +87,13 @@ function render(visit, id) {
     $("yours").innerHTML = picked.map(([s, n]) => card(s, { yours: `You picked ${words(s, n)}` })).join("");
     $("others-section").hidden = true;
     setupStay(visit, id);
+    // Their photobooth strip, if they found the hidden booth.
+    loadBooth(id).then((strip) => {
+      if (!strip) return;
+      $("booth-strip-img").src = strip;
+      $("booth-strip-save").href = strip;
+      $("booth-strip").hidden = false;
+    }).catch((e) => console.warn("no photobooth strip", e));
     return;
   }
   $("title").textContent = "The ITP garden";

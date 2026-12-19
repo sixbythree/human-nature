@@ -11,6 +11,7 @@ import { createCreatures } from "./creatures.js";
 import { createHelpers, FACES, ROSTER } from "./helpers.js";
 import { createSound } from "./sound.js";
 import { createPractice } from "./practice.js";
+import { createBooth } from "./booth.js";
 
 // Sound: garden ambience, birds, music and gesture sounds. Browsers allow sound only after a
 // click or key press, so it starts on the first one. V mutes.
@@ -26,6 +27,14 @@ const practice = createPractice({
   // No seed gestures in the show, so the peace sign is free: it opens the guide there.
   peaceGuide: HELPERS_SOW,
   onDone: () => { if (show.playing()) toast(`You're ready! ${HELPERS_SOW ? "Hold up a peace sign" : "Make a T"} any time to see the gestures again. When you're done, rock on 🤘 to leave.`, "good"); },
+});
+// The hidden photobooth (booth.js): hold the pointer on 370 Jay St to open it.
+const booth = createBooth({
+  $: (id) => document.getElementById(id),
+  video: document.getElementById("video"),
+  sound,
+  save: (url) => show.saveBooth(url),
+  onOpen: () => { hideInfo(); closeControls(); },
 });
 // There should always be sound. Browsers only allow it after a click or key press (unless
 // Chrome runs with --autoplay-policy=no-user-gesture-required, as the show computer should),
@@ -651,6 +660,7 @@ function drawDebug() {
     `body ${st.bodySeen ? "seen" : "NOT SEEN"} · hands ${st.handsSeen} · running: ${st.active || "nothing"}${d.quiet > 0 ? ` (quiet ${d.quiet.toFixed(1)}s)` : ""}`,
     `sun: O ${d.o.o ? "YES" : "no"} · arms stretched ${d.o.rays ? "YES" : "no"} · open hands wide ${d.handRays ? "YES" : "no"} · held ${(d.oTime || 0).toFixed(2)}s${d.o.seen.length ? ` · can't see ${d.o.seen.join(", ")}` : ""}`,
     `rain: praying ${d.pray ? "YES" : "no"} · close-up praying ${d.handPray ? "YES" : "no"} · time-out T ${d.t ? "YES" : "no"} · thumbs up ${d.thumbs ?? 0} · ${st.locked ? "visit on" : "waiting for thumbs up"}`,
+    d.guide ? `guide: peace ${d.guide.peace} (raw ${d.guide.raw}) · ${Math.round((st.guideProgress || 0) * 100)}%` : "guide: -",
     d.exit ? `leave: rock on ${d.exit.rock} (raw ${d.exit.raw}) · ${Math.round((st.exitProgress || 0) * 100)}%` : "leave: (starts after the thumbs up)",
     `hands count when bigger than ${gestures.handMinSize().toFixed(3)} ([ closer only, ] further away)${st.farHands ? ` · ignoring ${st.farHands} hand${st.farHands > 1 ? "s" : ""} too far back` : ""}`,
     (() => { const ht = gestures.height(); return `height: ${ht.shoulders == null ? "no shoulders seen" : `shoulders ${Math.round(ht.shoulders * 100)}% down`} · set for ${Math.round(ht.ref * 100)}% (H sets it) · pointer moved ${Math.round(ht.shift * 100)}%`; })(),
@@ -698,6 +708,12 @@ function onGesture(type, data) {
   // The time-out T works while paused too: it's how the gestures card (and its pause) closes.
   // Two thumbs up: this visitor is done, whatever is open.
   if (type === "shiftStart") { if (SHOW) show.shiftStart(); return; }
+  // In the photobooth, two thumbs up takes a strip and rock on (🤘) goes back to the garden;
+  // nothing else happens there.
+  if (booth.active()) {
+    if (type === "thumbsUp") { if (data?.by === "hand") booth.close(); else booth.shoot(); }
+    return;
+  }
   // Thumbs up ends the visit, but not during the practice round (it's for learning).
   if (type === "thumbsUp") { if (SHOW && show.playing() && !practice.active()) { closeControls(); hideInfo(); show.end(); } return; }
   // In practice, the T step ticks off and opens the guide card, so they see what the T does.
@@ -750,6 +766,34 @@ const clampCam = (x) => Math.max(0.4, Math.min(WORLD - 0.2, x));
 // Letting go of a fist drag: the hand no longer steers. The view carries on at the speed the
 // fist was moving just before it opened, and slows to a stop. A fist that had stopped moving
 // before it opened leaves no fling.
+// The photobooth's hidden door: an open hand held on 370 Jay St for BOOTH_HOLD seconds.
+const BOOTH_HOLD = 2;
+const boothDwell = { t: 0 };
+function updateBoothDwell(dt, c) {
+  const st = gestures && gestures.state;
+  const box = jayBox;
+  const over = SHOW && box && show.playing() && !practice.active() && !booth.active() && st && c.visible && c.hand
+    && !c.fist && !st.active && $("controls").hidden
+    && c.x * W >= box.x && c.x * W <= box.x + box.w && c.y * H >= box.y && c.y * H <= box.y + box.h;
+  boothDwell.t = over ? boothDwell.t + dt : 0;
+  if (boothDwell.t >= BOOTH_HOLD) { boothDwell.t = 0; booth.open(); }
+}
+// A ring at the pointer fills while it rests on the building (only after a moment, so a hand
+// passing over gives nothing away).
+function drawBoothDwell(c) {
+  if (boothDwell.t < 0.4 || !c.visible) return;
+  const k = Math.min(1, boothDwell.t / BOOTH_HOLD);
+  const x = c.x * W, y = c.y * H;
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = "rgba(255,255,255,0.5)";
+  ctx.beginPath(); ctx.arc(x, y, 34, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = "#f2c84b";
+  ctx.beginPath(); ctx.arc(x, y, 34, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+
 let practiceWaveAt = -99;
 const PRACTICE_WAVE_GAP = 6;   // seconds: two waves this close together skip the practice round
 const GLIDE_DECAY = 0.08;   // share of the glide speed left after a second
@@ -914,6 +958,9 @@ window.addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   // Typing in a box (a visitor's name and email): no shortcuts, so Space, D, G… just type.
   if (e.target.closest?.("input, textarea")) return;
+  // B: open or close the photobooth (for testing; visitors find it by hovering on 370 Jay St).
+  if (e.key.toLowerCase() === "b" && !e.repeat && SHOW && show.playing()) { if (booth.active()) booth.close(); else booth.open(); e.preventDefault(); return; }
+  if (booth.active() && (e.key === "Enter" || e.key === " ")) { booth.shoot(); e.preventDefault(); return; }
   // Admin pause: Esc, or Space during play (Space on the opening screen skips the wait).
   if (e.key === "Escape" || (SHOW && e.key === " " && !e.repeat && (paused || show.playing()))) {
     e.preventDefault();
@@ -1220,8 +1267,10 @@ function drawBedSign(b) {
 // just outside the left fence, so dragging the view all the way left brings it in.
 const JAY_X = -0.55;      // centre, in field units
 const JAY_W = 0.62;
+let jayBox = null;   // the tower on screen this frame (for the photobooth), or null
 function drawJayStreet() {
   const ink = "#26301f";
+  jayBox = null;
   const a = project(-0.05, 0);
   if (a.x < 0) return;                      // off screen to the left
   ctx.save();
@@ -1249,6 +1298,7 @@ function drawJayStreet() {
   const x = l.x;
   const base = l.y + 2;
   const top = base - h;
+  jayBox = { x, y: top, w, h };
   const lw = Math.max(1.5, w * 0.012);
   ctx.lineJoin = "round";
   ctx.fillStyle = mix("#ece6d6", "#b7b3a8", env.rain * 0.45);
@@ -2241,7 +2291,7 @@ function frame(nowMs) {
     if (!(gestures && gestures.state.active === "drag")) releaseDrag();
   }
 
-  updateEdgePan(dt);
+  if (!booth.active()) updateEdgePan(dt);
 
   // Camera glide: the fling after a drag (or the arrow keys) slows to a stop.
   if (field.camV) {
@@ -2291,12 +2341,14 @@ function frame(nowMs) {
   drawEdgePan();
   drawGhosts(dt);
   drawCursor(c, hover);
-  updateDwell(dt, c, hover);
+  if (!booth.active()) updateDwell(dt, c, hover);
+  updateBoothDwell(dt, c);
   updateInfoAway(dt, c, hover);
   updateNudges(dt);
   practice.tick(dt, { sun: !!(input.sunKey || gestures?.state.sun), rain: !!(input.rainKey || gestures?.state.active === "rain"), plantCard: !!infoPlant, fists: (gestures?.state.debug.hands || []).filter((h) => h.pose === "fist").length, trying: practiceTrying() });
   renderMeters();
   drawDwell(c);
+  drawBoothDwell(c);
   drawDebug();
   show.frame(dt, c);
 
@@ -2780,8 +2832,11 @@ $("start-camera").addEventListener("click", async () => {
         setTimeout(() => { if (show.playing()) setVisitor(makeYouLook()); }, 1500);
       },
       practicing: () => practice.active(),
-      onOpening: () => { practice.stop(); hideInfo(); setVisitor(null); },
-      onGoodbye: () => { practice.stop(); hideInfo(); setVisitor(null); },
+      inBooth: () => booth.active(),
+      // A visit can end with the guide still open (E, the walk-away count, the I'm done
+      // button): close it, so the next visitor doesn't start paused with the practice hidden.
+      onOpening: () => { booth.close(); practice.stop(); closeControls(); hideInfo(); setVisitor(null); },
+      onGoodbye: () => { booth.close(); practice.stop(); closeControls(); hideInfo(); setVisitor(null); },
       drawCartoon: (canvas) => {
         if (!visitor) return false;
         helpers.portrait(canvas, visitor.look, visitor.shirt, visitor.pants);

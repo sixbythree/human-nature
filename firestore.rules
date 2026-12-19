@@ -30,6 +30,18 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
       allow read, delete: if request.auth != null && request.auth.uid == "G8n9eKrjXRZjhY0RZvbSB7klxji2";
     }
+    // Photobooth strips, one per visit (the doc id is the visit id), shown on that visitor's
+    // own page. Anyone can read one by its id; the show computer (signed in anonymously)
+    // writes it, a JPEG data URL under 1 MB. Delete in the Firebase console.
+    match /booth/{id} {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && request.resource.data.keys().hasOnly(["strip", "createdAt"])
+        && request.resource.data.strip is string
+        && request.resource.data.strip.matches('data:image/jpeg;base64,.*')
+        && request.resource.data.strip.size() < 1000000
+        && request.resource.data.createdAt == request.time;
+    }
     // The collective garden, so it survives a restart.
     match /gardens/{id} {
       allow read: if true;
