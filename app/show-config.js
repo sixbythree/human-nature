@@ -38,8 +38,9 @@ window.showConfig = Object.freeze({
   // Rock on 🤘 (held a moment) ends a visit, with a "To leave" card in the top right showing
   // how. false turns both off; two thumbs up (or E) still ends it.
   leaveGesture: true,
-  // A hand held near the left or right edge of the screen moves the field that way.
-  edgePan: true,
+  // A hand held near the left or right edge of the screen moves the field that way. Off: the
+  // fist drag is the one way to look around (visitors found edge panning confusing).
+  edgePan: false,
   // Each visit recorded as a video to the Downloads folder: press K once and share this tab
   // (Chrome launched with --auto-accept-this-tab-capture skips the prompt). Recording starts
   // with the two thumbs up and stops when the visitor leaves, or after recordMax seconds.
