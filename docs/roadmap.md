@@ -3,6 +3,7 @@
 ## Before / during the Winter Show (Dec 18–19, 2026)
 - On site: press `H` with an average-height person to set the pointer height; tune `[` `]` hand distance; real-camera check of the practice round
 - Delete test visits via `gardeners.html?admin`
+- Day 2 reel frames after the show: `python3 tools/reel-frames.py 2026-12-19 "Winter Show · Day 2 · Dec 19" ~/Desktop/"Human Nature – Day 2 Frames"`
 - Show computer: Chrome with `--autoplay-policy=no-user-gesture-required` (sound with no click); real-camera check of the peace-sign guide and the looser leave gesture
 - Background recording of the camera (per visit, to `saves/`) for documentation, with the opening line changed to say video is recorded — discussed, not built
 - Point the goodbye and corner QR codes (`gardenersUrl`, `contactUrl`) at six-hq.com/human-nature-gardeners

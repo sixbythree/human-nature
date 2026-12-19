@@ -1,6 +1,8 @@
 # Session handoff — Human Nature
 
-**Version 1.9.1 · 2026-12-18 · Winter Show Dec 18–19 (4 h each day)**
+**Version 1.9.1 · 2026-12-19 · Winter Show Dec 18–19 (4 h each day)**
+
+**Day 1 done:** 55 visits saved. Reel frames for all of them (plus the poster) are on Sammy's Desktop in "Human Nature – Day 1 Frames"; `tools/reel-frames.py` makes day 2's (see roadmap). Firestore backed up to `backup/sixbythree/human-nature/db-backups/`.
 
 Run locally: `npm run dev` → http://localhost:3000/app/ (show mode is the default; `?classic` for the old game, `&debug` for the `D` overlay). Live: https://sixbythree.github.io/human-nature/app/
 

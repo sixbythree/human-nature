@@ -28,6 +28,7 @@ Version 1.4.0 · updated 2026-12-18
 - [x] Family beds with signs, first-bed family facts
 - [x] Plant card redesign for learning (stage track, status, clocks, Did you know, relatives/bed, planted by, one hint)
 - [x] Garden saved to disk by `tools/serve.mjs` (`saves/`, hourly backups)
+- [x] Day 1 reel frames: 55 visitor cards + the Winter Show poster, 1080×1920, transparent and on cream (Sammy's Desktop, "Human Nature – Day 1 Frames"); `tools/reel-frames.py` makes them for any show day
 - [x] Finger-count pages fixed: any order works, the pinky can count (reach vs the longest finger + bend, vote over 0.4 s); live count on `D`
 - [x] Plant card rolled back to the 1.3 layout (photo, status, about, known-for, hint), keeping the sun/rain clocks; clock and "Well watered" now agree
 - [x] Five plant-card mockups on a design canvas (A rolled back, B countdown, C photo hero, D meters, E seed-packet tag): https://claude.ai/artifact/J5ivoxJwDMyKufnbDsva9g
