@@ -710,7 +710,8 @@ function onGesture(type, data) {
   if (paused || !show.playing()) return;
   if (type === "sun") return;
   if (type === "palm") return;
-  if (type === "fan") { fanGust(data.x * W, data.y * H); return; }
+  // Waving a hand (the gust of wind) also blows the practice round away: it skips it.
+  if (type === "fan") { fanGust(data.x * W, data.y * H); if (practice.active()) $("practice-skip").click(); return; }
   if (type === "pointToFist") { if (infoPlant) hideInfo(); return; }
   if (type === "sow") practice.did("sow");
   if (type === "drag") practice.did("look");

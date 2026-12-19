@@ -1,6 +1,6 @@
 // The practice round: at the start of each visit, before the garden counts, the visitor tries
 // each gesture once. One at a time, with its drawing: it ticks off when they do it and moves
-// on, or moves on by itself if they're stuck. "Skip practice" (hover or click) goes straight in.
+// on, or moves on by itself if they're stuck. "Skip practice" (wave a hand for wind, hover or click) goes straight in.
 // The garden is live underneath, so what they do in practice really happens.
 
 import { CARD_ANIMS } from "./hand-art.js";
