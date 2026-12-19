@@ -1,6 +1,6 @@
 # Master tracker — Human Nature
 
-Version 1.10.0 · updated 2026-12-19
+Version 1.11.0 · updated 2026-12-19
 
 ## Done
 - [x] Class version (1.0.0), frozen in `original/`
@@ -67,10 +67,16 @@ Version 1.10.0 · updated 2026-12-19
 - [x] Two waves (wind gusts within 6 s) skip the practice round (1.10.0)
 - [x] "Stay in the garden" sign-up on each visitor's page (rating, name, email, updates opt-in) → private `signups` collection, rules deployed and tested; admin CSV download (1.10.0)
 - [x] Gallery loads fast: REST with a field mask, newest/own card first, pages of 24 behind a seedling loader, polls every 15 s (1.10.0)
+- [x] Hidden photobooth at 370 Jay St (hover 2 s, `B`): mirrored camera, 4-photo strip, saved to `booth/{visitId}`, shown on the visitor's page; rule deployed and tested (1.11.0)
+- [x] Visit recording to Downloads (`K`, recorder.js) (1.11.0)
+- [x] Goodbye simplified to portrait, title and big "Scan me!"; returns to start 15 s after it appears (1.11.0)
+- [x] Edge pan turned off (fist drag only); peace sign easier with a meter; skip-practice hover grace (1.11.0)
 
 ## In progress / blocked on accounts
 - [ ] Show computer: launch Chrome with `--autoplay-policy=no-user-gesture-required` so sound needs no click
-- [ ] Real-camera test of 🤘 to leave, edge pan and the two-wave practice skip (tune `EDGE_*` in script.js, rock pose in gestures.js with `D`)
+- [ ] Real-camera test of 🤘 to leave and the two-wave practice skip (rock pose in gestures.js with `D`)
+- [ ] Real-camera test of the photobooth: hovering on 370 Jay St, a real strip saved and shown on the visitor page
+- [ ] Show computer: turn off macOS Video Effects → Background (it replaces the camera background with blue, in the booth and portraits)
 - [ ] Send one real sign-up from a phone on a visitor page; check it in the admin CSV, then delete it in the Firebase console
 - [ ] Real-camera test of the peace-sign guide and the new praying-hands drawing
 - [ ] EmailJS IDs — blocks email option

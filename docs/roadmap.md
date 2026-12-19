@@ -5,7 +5,8 @@
 - Delete test visits via `gardeners.html?admin`
 - Day 2 reel frames after the show: `python3 tools/reel-frames.py 2026-12-19 "Winter Show · Day 2 · Dec 19" ~/Desktop/"Human Nature – Day 2 Frames"`
 - Show computer: Chrome with `--autoplay-policy=no-user-gesture-required` (sound with no click); real-camera check of the peace-sign guide
-- Real-camera check of 🤘 to leave, edge pan and the two-wave practice skip; one real test sign-up from a phone
+- Real-camera check of 🤘 to leave and the two-wave practice skip; one real test sign-up from a phone
+- Photobooth: real-camera check (hover on 370 Jay St, strip on the visitor page); turn off macOS Video Effects background on the show computer
 - Background recording of the camera (per visit, to `saves/`) for documentation, with the opening line changed to say video is recorded — discussed, not built
 - Point the goodbye and corner QR codes (`gardenersUrl`, `contactUrl`) at six-hq.com/human-nature-gardeners
 - Multiple hands: only the two closest garden; extras drawn faded with a "Lots of hands!" note; optional group gesture (3+ open hands waving → rainbow)

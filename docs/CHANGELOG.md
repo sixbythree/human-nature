@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.11.0 — 2026-12-19
+
+- **Hidden photobooth**: an open hand held 2 s on 370 Jay St (past the left fence; fist-drag all the way left) opens a full-screen mirrored camera in an "ITP digi-garden photobooth" frame. Two thumbs up takes a 4-photo strip (3-2-1, flash, three more 2.2 s apart); 🤘 or 30 s idle goes back to the garden. The strip is saved to `booth/{visitId}` and shows on the visitor's page with a save button. Big instructions on the camera picture. `B` opens/closes it, Enter/Space shoots.
+- **Visit recording**: `K` shares the tab once; each visit is recorded from the thumbs up until the visitor leaves (max `recordMax`, 90 s) and saved to Downloads (`recorder.js`, `recordVisits`). A dot bottom left shows armed/recording.
+- **Goodbye is for scanning**: only the portrait, the garden title and a big pulsing "Scan me!" code (up to 480 px); Next person small and faded. It goes back to the start 15 s after it appears, whoever is in view.
+- **Edge pan off** (`edgePan: false`): the fist drag is the way to look around.
+- **Peace sign** reads more easily (relaxed fingers, 0.45 s) and fills the top meter while held; the guide closes when a visit ends.
+- **Skip practice** can't be hovered in the first 5 s (it sat where hands land after the thumbs up) and needs a 2 s hover.
+
 ## 1.10.0 — 2026-12-19
 
 - **Garden on six-hq.com**: six-hq.com/human-nature serves the show itself (portfolio rewrite on `master`, `<base>` in `app/index.html`). Run the show from one URL only: the garden saves to Firebase every 30 s and loads the newer copy on start.
