@@ -50,7 +50,7 @@ export const TUNING = {
   thumbsHold: 0.6,      // seconds both thumbs must be up
   thumbHoldOne: 1.0,    // to start, one thumb up held this long also counts (low hands: often only one is found)
   thumbsEndHold: 2.0,   // to end a visit: both thumbs up, held this long (a short or one-thumb read ended visits by accident)
-  exitHold: 1.5,        // or: one open hand held up high this long ends a visit
+  exitHold: 1.2,        // or: rock on (🤘) held this long ends a visit
   exitHigh: 0.45,       // …above the head when the body is seen, else the palm in this top share of the screen
   thumbReach: 0.4,      // thumb tip to its base, over the palm size (in the picture)
   thumbUpright: 0.8,    // the thumb rises at least this much for each unit it leans sideways
@@ -91,7 +91,7 @@ export const TUNING = {
   touchOn: 0.38,        // thumb tip to index tip, in palm sizes (wrist to middle knuckle), 3D
   touchOff: 0.55,
   // How long a pose must hold before it counts, and how long "unclear" frames are ignored.
-  poseHold: { open: 0.1, fist: 0.1, pinch: 0.12, ok: 0.18, point: 0.15, peace: 0.2 },
+  poseHold: { open: 0.1, fist: 0.1, pinch: 0.12, ok: 0.18, point: 0.15, peace: 0.2, rock: 0.15 },
   unclearGrace: 0.35,
   sowEvery: 0.2,        // seconds between seeds while sowing
   pointHold: 0.1,       // extra seconds pointing (or making a peace sign) before it counts
@@ -622,6 +622,13 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     const indexTucked = info.bend[0] > TUNING.indexTucked || info.tipPalm < TUNING.tipInPalm;
     // A thumbs-up is folded like a fist; keep it from starting a drag.
     if (info.thumbUp && !dragging) return "unclear";
+    // Rock on 🤘: index and pinky out, middle and ring folded, thumb either way. Ends a visit.
+    // Checked before the point (which also has the middle and ring folded); the pinky must
+    // clearly be up, so a point with a loose pinky doesn't read as it.
+    const [idxOut, , , pinkyOut] = info.out;
+    const [, midIn, ringIn] = info.tucked;
+    if (!touching && (idxOut || index === "straight") && (info.up[3] || pinky === "straight") && pinkyOut
+      && (midIn || middle === "curled") && (ringIn || ring === "curled") && middle !== "straight" && ring !== "straight") return "rock";
     if (fistShape) return "fist";
     if (touching && !indexTucked) {
       if (othersUp >= 2 && middle === "straight") return "ok";
@@ -941,28 +948,18 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     state.thumbsProgress = thumbsFired ? 0 : Math.min(1, thumbsTime / need);
     state.thumbsStarting = !lock;
 
-    // Ending a visit with one hand: an open hand held up high (above the head when the body is
-    // seen, else in the top of the screen, where there are no plants to hover) while the other
-    // hand stays down. Two hands up is the sun, so it has to be just one. Forgiving on purpose
-    // (it used to need four dead-straight fingers and the palm in the top 40% after the height
-    // shift, and people raising a hand naturally rarely got it): four fingers reaching out is
-    // open enough, unless the hand clearly reads as a fist, point, peace, OK or pinch.
+    // Ending a visit: rock on 🤘 (index and pinky out, middle and ring folded) with either
+    // hand, at any height, held for exitHold. It replaced one open hand held up high, which
+    // was hard to get and easy to trigger by accident.
     if (lock) {
       const live = tracked.filter((tr) => t - tr.t < keep(0.3));
-      const nose = bodyFresh ? bodyPoint("nose") : null;
-      const ls = bodyFresh ? bodyPoint("left_shoulder") : null;
-      const rs = bodyFresh ? bodyPoint("right_shoulder") : null;
-      const headV = nose ? nose.v : ls && rs ? (ls.v + rs.v) / 2 - dist(ls, rs) * 0.6 : null;
-      const high = (tr) => (headV != null && tr.info.palm.v < headV) || toScreen(tr.info.palm).y < TUNING.exitHigh;
-      const openish = (tr) => tr.pose === "open" || (!["fist", "point", "peace", "ok", "pinch"].includes(tr.pose) && (tr.info.out.filter(Boolean).length >= 4 || tr.info.straight >= 3));
-      const five = live.filter((tr) => high(tr) && openish(tr));
-      const otherUp = live.some((tr) => !five.includes(tr) && high(tr));
-      state.debug.exit = { high: live.filter(high).length, open: live.filter(openish).length, five: five.length, otherUp, sun: state.sun, head: headV != null };
-      if (window.showConfig?.leaveGesture !== false && five.length === 1 && !otherUp && !state.sun && active !== "drag") {
+      const rock = live.filter((tr) => tr.pose === "rock");
+      state.debug.exit = { rock: rock.length, raw: live.filter((tr) => tr.rawPose === "rock").length };
+      if (window.showConfig?.leaveGesture !== false && rock.length >= 1 && active !== "drag") {
         exitTime += dt;
         if (exitTime > TUNING.exitHold && !exitFired) {
           exitFired = true;
-          flash = { text: "hand up: goodbye", until: t + 0.9 };
+          flash = { text: "rock on: goodbye", until: t + 0.9 };
           deliver("thumbsUp", { by: "hand" });
         }
       } else {

@@ -4,7 +4,7 @@
 //   opening  the camera turns you into a plant person; hold still and your portrait is taken
 //   playing  you tend the shared garden; what you pick and the seeds you get back are yours
 //   goodbye  your portrait and harvest, a QR code to take them home, or an email link
-// The visit ends with a thumbs-up or the "I'm done" button (hover on it or click it), or by
+// The visit ends with two thumbs up, rock on 🤘, or a click on the "To leave" card, or by
 // itself when nobody has been in view for a while (an "Anyone there?" countdown shows first).
 // The goodbye screen stays up until "Next person" is pressed (click it, or Enter, Space or N). Operator keys: E ends the visit, N goes to the next person,
 // Shift+R clears the garden back to bare ground.
@@ -577,12 +577,12 @@ export function frame(dt, c) {
   dwell(dt, c);
 }
 
-// The leave hint's picture: one big open hand rising up and holding, with a ring that fills
+// The leave hint's picture: a big rock-on hand 🤘 that shakes, then holds while a ring fills
 // (as they hold it for real, the ring shows their own progress).
 function drawLeaveHand(ctx, t, held) {
   const p = (t % 2.6) / 2.6;
-  const up = held > 0.05 ? 1 : Math.min(1, p / 0.35) ** 0.6;
-  drawHand(ctx, { x: 82, y: 190 - up * 62, size: 50, side: "right", pose: POSES.open });
+  const shake = held > 0.05 || p > 0.35 ? 0 : Math.sin(p * Math.PI * 12) * 6;
+  drawHand(ctx, { x: 82, y: 132 + shake, size: 50, side: "right", pose: POSES.rock });
   const k = held > 0.05 ? held : p > 0.35 ? Math.min(1, (p - 0.35) / 0.5) : 0;
   ctx.save();
   ctx.lineCap = "round";
@@ -602,13 +602,13 @@ function drawThumbsPic(kind) {
   const cv = $("thumbs-pic");
   const ctx = cv.getContext("2d");
   ctx.clearRect(0, 0, cv.width, cv.height);
-  if (kind === "hand") drawHand(ctx, { x: 100, y: 130, size: 40, side: "right", pose: POSES.open });
+  if (kind === "hand") drawHand(ctx, { x: 100, y: 130, size: 40, side: "right", pose: POSES.rock });
   else drawThumbsUp(ctx, 100, 126, 40);
   thumbsPicDrawn = kind;
 }
 function thumbsMeter(st) {
   const starting = st?.thumbsStarting;
-  // Ending: two thumbs up, or one open hand held up high, whichever is further along.
+  // Ending: two thumbs up, or rock on 🤘, whichever is further along.
   const hand = !starting && (st?.exitProgress || 0) > (st?.thumbsProgress || 0);
   const k = hand ? st.exitProgress : st?.thumbsProgress || 0;
   // Starting counts on the opening and goodbye screens; finishing only while playing.
@@ -627,7 +627,7 @@ function thumbsMeter(st) {
   }
   if (!show) return;
   drawThumbsPic(hand ? "hand" : "thumbs");
-  $("thumbs-text").textContent = starting ? "Hold it… starting your visit" : hand ? "Keep your hand up to finish your visit…" : "Keep both thumbs up to finish your visit…";
+  $("thumbs-text").textContent = starting ? "Hold it… starting your visit" : hand ? "Keep rocking 🤘 to finish your visit…" : "Keep both thumbs up to finish your visit…";
   $("thumbs-fill").style.width = `${Math.round(k * 100)}%`;
 }
 

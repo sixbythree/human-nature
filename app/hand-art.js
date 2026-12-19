@@ -25,6 +25,7 @@ export const POSES = {
   fist: { curl: [1, 1, 1, 1, 1], spread: 0 },
   point: { curl: [0.85, 0, 1, 1, 1], spread: 0 },
   peace: { curl: [0.85, 0, 0, 1, 1], spread: 1 },
+  rock: { curl: [0.5, 0, 1, 1, 0], spread: 0.8 },
   ok: { curl: [0, 0, 0, 0, 0], spread: 0.6, ok: true },
 };
 
@@ -436,11 +437,11 @@ export const CARD_ANIMS = {
     const lift = Math.sin(p * Math.PI * 2) * 4;
     drawThumbsUp(ctx, W / 2, 122 + lift, 40);
   },
-  // One open hand, all five fingers out, raised up high and held: finish your visit.
-  five(ctx, t) {
+  // Rock on 🤘, held: finish your visit.
+  rock(ctx, t) {
     const p = loop(t, 2.6);
-    const up = ease(p / 0.35);
-    drawHand(ctx, { x: W / 2, y: lerp(160, 112, up), size: 34, side: "right", pose: POSES.open });
+    const shake = p < 0.35 ? Math.sin(p * Math.PI * 12) * 5 : 0;
+    drawHand(ctx, { x: W / 2, y: 120 + shake, size: 34, side: "right", pose: POSES.rock });
     // A "hold" ring filling once it's up.
     if (p > 0.35) {
       const k = Math.min(1, (p - 0.35) / 0.5);
