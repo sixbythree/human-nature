@@ -710,8 +710,17 @@ function onGesture(type, data) {
   if (paused || !show.playing()) return;
   if (type === "sun") return;
   if (type === "palm") return;
-  // Waving a hand (the gust of wind) also blows the practice round away: it skips it.
-  if (type === "fan") { fanGust(data.x * W, data.y * H); if (practice.active()) $("practice-skip").click(); return; }
+  // Waving a hand (the gust of wind) twice within a few seconds blows the practice round
+  // away: it skips it. One wave alone (easy to do by accident) only says to wave again.
+  if (type === "fan") {
+    fanGust(data.x * W, data.y * H);
+    if (practice.active()) {
+      const now = performance.now() / 1000;
+      if (now - practiceWaveAt < PRACTICE_WAVE_GAP) { practiceWaveAt = -99; $("practice-skip").click(); }
+      else { practiceWaveAt = now; toast("Wave again to skip practice"); }
+    }
+    return;
+  }
   if (type === "pointToFist") { if (infoPlant) hideInfo(); return; }
   if (type === "sow") practice.did("sow");
   if (type === "drag") practice.did("look");
@@ -741,6 +750,8 @@ const clampCam = (x) => Math.max(0.4, Math.min(WORLD - 0.2, x));
 // Letting go of a fist drag: the hand no longer steers. The view carries on at the speed the
 // fist was moving just before it opened, and slows to a stop. A fist that had stopped moving
 // before it opened leaves no fling.
+let practiceWaveAt = -99;
+const PRACTICE_WAVE_GAP = 6;   // seconds: two waves this close together skip the practice round
 const GLIDE_DECAY = 0.08;   // share of the glide speed left after a second
 
 // Edge pan: a hand held near the left or right edge of the screen moves the view that way,

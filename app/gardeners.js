@@ -1,7 +1,10 @@
 // The gardeners gallery: every visitor's portrait and garden title, newest first.
-// It listens to Firestore, so new gardeners appear by themselves as people finish.
+// It reads Firestore's REST API directly, asking only for what a card shows (the small
+// thumbnail, never the full portrait), with no sign-in to wait for. The newest gardener (or
+// your own card, from ?v=) shows at once; the rest follow in pages behind a loading line.
+// It checks for new gardeners every few seconds, so they appear by themselves.
 
-import { watchVisits, adminSignIn, adminSignOut, isAdmin, deleteVisit, loadSignups } from "./show.js";
+import { adminSignIn, adminSignOut, isAdmin, deleteVisit, loadSignups } from "./show.js";
 import { SPECIES } from "./plants.js";
 import { FRUIT_NAMES } from "./farm.js";
 
@@ -13,6 +16,67 @@ let first = true;
 const mine = new URLSearchParams(location.search).get("v");
 let admin = false;
 let last = [];
+let loadingMore = true;
+
+// ---------- reading visits (public, read-only) ----------
+
+const CARD_FIELDS = ["thumb", "thumbPainted", "title", "titleWhy", "name", "fruit", "createdAt", "day"];
+const PAGE = 24;      // gardeners per page after the first
+const POLL = 15000;   // ms between checks for new gardeners
+function restBase() {
+  const id = window.showConfig?.firebase?.projectId;
+  return id ? `https://firestore.googleapis.com/v1/projects/${id}/databases/(default)/documents` : null;
+}
+const mask = () => CARD_FIELDS.map((f) => `mask.fieldPaths=${f}`).join("&");
+// Firestore's typed JSON values into plain ones.
+function plain(v) {
+  if (!v) return undefined;
+  if ("stringValue" in v) return v.stringValue;
+  if ("integerValue" in v) return Number(v.integerValue);
+  if ("doubleValue" in v) return v.doubleValue;
+  if ("booleanValue" in v) return v.booleanValue;
+  if ("timestampValue" in v) { const d = new Date(v.timestampValue); return { toDate: () => d, toMillis: () => d.getTime() }; }
+  if ("mapValue" in v) return Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, plain(x)]));
+  if ("arrayValue" in v) return (v.arrayValue.values || []).map(plain);
+  return undefined;
+}
+const fromDoc = (doc) => ({ id: doc.name.split("/").pop(), ...Object.fromEntries(Object.entries(doc.fields || {}).map(([k, x]) => [k, plain(x)])) });
+async function fetchPage(size, token) {
+  const url = `${restBase()}/visits?pageSize=${size}&orderBy=createdAt%20desc&${mask()}${token ? `&pageToken=${encodeURIComponent(token)}` : ""}`;
+  const r = await fetch(url, { cache: "no-store" });
+  if (!r.ok) throw new Error(`visits ${r.status}`);
+  const j = await r.json();
+  return { list: (j.documents || []).map(fromDoc), next: j.nextPageToken || null };
+}
+async function fetchOne(id) {
+  const r = await fetch(`${restBase()}/visits/${encodeURIComponent(id)}?${mask()}`, { cache: "no-store" });
+  return r.ok ? fromDoc(await r.json()) : null;
+}
+// Keep one copy of each visit, newest first.
+const byId = new Map();
+function merge(list) {
+  for (const v of list) byId.set(v.id, v);
+  return [...byId.values()].sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+}
+async function load() {
+  if (!restBase()) throw new Error("not set up");
+  // First: your own card (if the link has it) and the newest gardener, together.
+  const [own, top] = await Promise.all([mine ? fetchOne(mine).catch(() => null) : null, fetchPage(1)]);
+  render(merge([...(own ? [own] : []), ...top.list]));
+  // Then everyone else, a page at a time.
+  let token = top.next;
+  while (token) {
+    const page = await fetchPage(PAGE, token);
+    render(merge(page.list));
+    token = page.next;
+  }
+  loadingMore = false;
+  render();
+  // New gardeners, as people finish.
+  setInterval(async () => {
+    try { const fresh = await fetchPage(6); render(merge(fresh.list)); } catch (e) { console.warn(e); }
+  }, POLL);
+}
 
 function when(v) {
   const d = v.createdAt?.toDate ? v.createdAt.toDate() : v.day ? new Date(`${v.day}T12:00`) : null;
@@ -47,14 +111,17 @@ function card(v) {
 
 function render(list) {
   if (list) last = list;
-  if (!list) { $("state").textContent = "The gardeners couldn't load right now. Try again in a minute."; return; }
+  list = last;
+  $("loading").hidden = true;
+  $("more").hidden = !loadingMore || !list.length;
   $("state").hidden = list.length > 0;
   $("state").textContent = "No gardeners yet. The first one is on their way.";
-  $("count").textContent = list.length ? `${list.length} so far.` : "";
+  $("count").textContent = list.length && !loadingMore ? `${list.length} so far.` : "";
   // Their own card first.
   const sorted = mine ? [...list.filter((v) => v.id === mine), ...list.filter((v) => v.id !== mine)] : list;
   $("grid").innerHTML = sorted.map(card).join("");
-  first = false;
+  // Cards that arrive while the first pages load aren't "new"; only later ones glow.
+  if (!loadingMore) first = false;
 }
 
 // Admin (gardeners.html?admin): sign in, then each card gets a Delete button.
@@ -106,24 +173,26 @@ function adminSetup() {
     const v = last.find((x) => x.id === b.dataset.id);
     if (!confirm(`Delete "${v?.title || "this gardener"}"${v?.name ? ` (${v.name})` : ""}? This can't be undone.`)) return;
     b.disabled = true;
-    try { await deleteVisit(b.dataset.id); }
+    try { await deleteVisit(b.dataset.id); byId.delete(b.dataset.id); render([...byId.values()].sort((a, c) => (c.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0))); }
     catch (err) { console.error(err); b.disabled = false; alert("Couldn't delete it. Are you still signed in?"); }
   });
   isAdmin().then(setAdmin).catch(() => {});
 }
 
-// Signing in or out swaps the Firebase user, so listen again.
-let stop = null;
-async function restart() {
-  stop?.();
-  stop = await watchVisits(render);
-}
+// Signing in or out only changes the Delete buttons.
+function restart() { render(); }
 
 async function main() {
   // Firebase loads with `defer`; wait for it.
   if (document.readyState === "loading") await new Promise((r) => document.addEventListener("DOMContentLoaded", r, { once: true }));
   adminSetup();
-  try { await restart(); }
-  catch (e) { console.error(e); $("state").textContent = "The gallery isn't connected yet."; }
+  try { await load(); }
+  catch (e) {
+    console.error(e);
+    $("loading").hidden = true;
+    $("more").hidden = true;
+    $("state").hidden = false;
+    $("state").textContent = byId.size ? "Some gardeners couldn't load. Refresh to try again." : "The gardeners couldn't load right now. Try again in a minute.";
+  }
 }
 main();

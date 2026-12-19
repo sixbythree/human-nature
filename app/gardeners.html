@@ -52,6 +52,20 @@
     @keyframes arrive { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
     @media (prefers-reduced-motion: reduce) { .gardener, .gardener.new { transition: none; animation: none; } }
     .state { color: var(--muted); }
+    /* Loading: a seedling growing in a pot, over and over, while the gardeners load. */
+    .loading { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; padding: 2.5rem 0; color: var(--muted); }
+    .loading[hidden], .more[hidden] { display: none; }
+    .sprout { position: relative; width: 64px; height: 72px; }
+    .sprout .pot { position: absolute; bottom: 0; left: 14px; width: 36px; height: 24px; border-radius: 3px 3px 10px 10px; background: #c46a3b; }
+    .sprout .stem { position: absolute; bottom: 22px; left: 30px; width: 4px; height: 0; border-radius: 2px; background: var(--green); animation: grow 1.6s ease-in-out infinite; }
+    .sprout .leaf { position: absolute; bottom: 40px; width: 16px; height: 10px; border-radius: 10px 0; background: #6bb36b; transform: scale(0); animation: leaf 1.6s ease-in-out infinite; }
+    .sprout .leaf.l { left: 16px; transform-origin: right bottom; }
+    .sprout .leaf.r { left: 32px; border-radius: 0 10px; transform-origin: left bottom; }
+    @keyframes grow { 0% { height: 0; } 45%, 85% { height: 24px; } 100% { height: 0; } }
+    @keyframes leaf { 0%, 35% { transform: scale(0); } 55%, 85% { transform: scale(1); } 100% { transform: scale(0); } }
+    @media (prefers-reduced-motion: reduce) { .sprout .stem { animation: none; height: 24px; } .sprout .leaf { animation: none; transform: scale(1); } }
+    .more { display: flex; align-items: center; justify-content: center; gap: 0.6rem; padding: 1.6rem 0 0; color: var(--muted); font-size: 0.95rem; }
+    .more .sprout { transform: scale(0.6); width: 64px; height: 72px; margin: -14px -10px; }
     footer { margin-top: 3rem; color: var(--muted); font-size: 0.78rem; }
     footer a { color: var(--green); }
   </style>
@@ -69,8 +83,16 @@
       <button id="admin-signups" type="button" hidden>Download sign-ups (CSV)</button>
       <button id="admin-out" type="button" hidden>Sign out</button>
     </form>
-    <p id="state" class="state">Finding the gardeners…</p>
+    <div id="loading" class="loading" role="status">
+      <div class="sprout" aria-hidden="true"><span class="pot"></span><span class="stem"></span><span class="leaf l"></span><span class="leaf r"></span></div>
+      <span>Finding the gardeners…</span>
+    </div>
+    <p id="state" class="state" hidden></p>
     <section id="grid" class="grid" aria-live="polite"></section>
+    <div id="more" class="more" role="status" hidden>
+      <div class="sprout" aria-hidden="true"><span class="pot"></span><span class="stem"></span><span class="leaf l"></span><span class="leaf r"></span></div>
+      <span>Loading more gardeners…</span>
+    </div>
     <footer>Human Nature · ITP digi-garden · 370 Jay St, 4th floor · <a href="https://www.six-hq.com/">six-hq.com</a></footer>
   </main>
 </body>
