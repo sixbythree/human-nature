@@ -58,11 +58,12 @@ Version 1.4.0 · updated 2026-12-18
 - [x] Far-thumbs hint, fist reading fix, height-adaptive pointer, keep form off, shelf QR → gallery
 - [x] six-hq.com/human-nature-gardeners redirect live (portfolio master; checked live 2026-12-18)
 - [x] six-hq.com/human-nature-gardeners serves the gallery itself (Vercel rewrite on portfolio master `a3330e7`, `<base>` in gardeners.html); checked live: 10 cards, gardener pages open on six-hq
+- [x] Leave gesture loosened (four fingers out, above the head, 1.5 s, `D` "leave:" line); M shows the corner camera in the show; "You" badge removed (1.9.1)
 - [x] Peace sign opens the guide in the show (T still works); praying hands drawn like 🙏; helpers with left-facing heads no longer walk backwards; sound always on with a "Click for sound" badge (1.9.0)
 
 ## In progress / blocked on accounts
 - [ ] Show computer: launch Chrome with `--autoplay-policy=no-user-gesture-required` so sound needs no click
-- [ ] Real-camera test of the peace-sign guide and the new praying-hands drawing
+- [ ] Real-camera test of the peace-sign guide, the new praying-hands drawing and the looser leave gesture
 - [ ] EmailJS IDs — blocks email option
 - [ ] Gemini billing — blocks painted portraits (free tier has 0 image quota)
 - [ ] Restart `npm run dev` so the disk-save server is running (the old `npx serve` doesn't save)

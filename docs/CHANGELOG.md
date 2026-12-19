@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.1 — 2026-12-18
+
+- **Gallery on six-hq.com**: six-hq.com/human-nature-gardeners serves the gallery itself (portfolio rewrite) instead of redirecting to GitHub; gardener pages open there too.
+- **Leaving is easier**: one open hand counts with four fingers reaching out (fingers together or a bent pinky are fine), "high" is above the visitor's head when the body is seen (else the top 45% of the screen), dropped frames only slow the hold, and it takes 1.5 s instead of 2. The `D` overlay has a "leave:" line showing which check fails.
+- **M shows the camera view** in the corner in the show again (a show-mode rule hid it).
+- **"You" badge removed** (the visitor's cartoon and its toast); the corner camera view shows them instead.
+
 ## 1.9.0 — 2026-12-18
 
 - **Peace sign opens the guide** in the show: hold up a peace sign for about 0.6 s to open (or close) the gestures card, instead of the hard-to-get time-out T. The T still works; outside the show the peace sign still chooses seeds and the T stays. The practice step and the "You're ready!" toast say "peace sign"; its drawing is a hand raising a peace sign with a pause badge.

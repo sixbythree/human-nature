@@ -50,8 +50,8 @@ export const TUNING = {
   thumbsHold: 0.6,      // seconds both thumbs must be up
   thumbHoldOne: 1.0,    // to start, one thumb up held this long also counts (low hands: often only one is found)
   thumbsEndHold: 2.0,   // to end a visit: both thumbs up, held this long (a short or one-thumb read ended visits by accident)
-  exitHold: 2.0,        // or: one open hand (all five fingers) held up high this long ends a visit
-  exitHigh: 0.4,        // …with the palm in the top part of the screen (share of its height)
+  exitHold: 1.5,        // or: one open hand held up high this long ends a visit
+  exitHigh: 0.45,       // …above the head when the body is seen, else the palm in this top share of the screen
   thumbReach: 0.4,      // thumb tip to its base, over the palm size (in the picture)
   thumbUpright: 0.8,    // the thumb rises at least this much for each unit it leans sideways
   thumbCurled: 1.35,    // a finger counts as folded for a thumbs-up under this fold (3D or picture)
@@ -941,14 +941,23 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     state.thumbsProgress = thumbsFired ? 0 : Math.min(1, thumbsTime / need);
     state.thumbsStarting = !lock;
 
-    // Ending a visit with one hand: an open hand, all five fingers out, held up high (the
-    // palm in the top of the screen, where there are no plants to hover) while the other hand
-    // stays down. Two hands up is the sun, so it has to be just one.
+    // Ending a visit with one hand: an open hand held up high (above the head when the body is
+    // seen, else in the top of the screen, where there are no plants to hover) while the other
+    // hand stays down. Two hands up is the sun, so it has to be just one. Forgiving on purpose
+    // (it used to need four dead-straight fingers and the palm in the top 40% after the height
+    // shift, and people raising a hand naturally rarely got it): four fingers reaching out is
+    // open enough, unless the hand clearly reads as a fist, point, peace, OK or pinch.
     if (lock) {
       const live = tracked.filter((tr) => t - tr.t < keep(0.3));
-      const high = (tr) => toScreen(tr.info.palm).y < TUNING.exitHigh;
-      const five = live.filter((tr) => high(tr) && tr.pose === "open" && tr.info.straight >= 4);
-      const otherUp = live.some((tr) => !five.includes(tr) && toScreen(tr.info.palm).y < 0.55);
+      const nose = bodyFresh ? bodyPoint("nose") : null;
+      const ls = bodyFresh ? bodyPoint("left_shoulder") : null;
+      const rs = bodyFresh ? bodyPoint("right_shoulder") : null;
+      const headV = nose ? nose.v : ls && rs ? (ls.v + rs.v) / 2 - dist(ls, rs) * 0.6 : null;
+      const high = (tr) => (headV != null && tr.info.palm.v < headV) || toScreen(tr.info.palm).y < TUNING.exitHigh;
+      const openish = (tr) => tr.pose === "open" || (!["fist", "point", "peace", "ok", "pinch"].includes(tr.pose) && (tr.info.out.filter(Boolean).length >= 4 || tr.info.straight >= 3));
+      const five = live.filter((tr) => high(tr) && openish(tr));
+      const otherUp = live.some((tr) => !five.includes(tr) && high(tr));
+      state.debug.exit = { high: live.filter(high).length, open: live.filter(openish).length, five: five.length, otherUp, sun: state.sun, head: headV != null };
       if (five.length === 1 && !otherUp && !state.sun && active !== "drag") {
         exitTime += dt;
         if (exitTime > TUNING.exitHold && !exitFired) {
@@ -957,7 +966,8 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
           deliver("thumbsUp", { by: "hand" });
         }
       } else {
-        exitTime = Math.max(0, exitTime - dt * 1.5);
+        // A dropped frame or two (a raised hand blurs) only eats into the hold slowly.
+        exitTime = Math.max(0, exitTime - dt * 0.6);
         if (exitTime === 0) exitFired = false;
       }
     } else { exitTime = 0; exitFired = false; }
