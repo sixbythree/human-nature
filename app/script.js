@@ -589,7 +589,7 @@ const POINT_TIME = 0.7;
 function updateDwell(dt, c, hover) {
   const st = gestures && gestures.state;
   const sinceDrag = st ? performance.now() / 1000 - (st.dragEndedAt ?? -10) : 99;
-  const viewMoving = field.camTarget !== null || Math.abs(field.camV || 0) > 0.05;
+  const viewMoving = field.camTarget !== null || Math.abs(field.camV || 0) > 0.05 || edgePan.v !== 0;
   const handReady = c.pose !== "fist" && c.pose !== "pinch" && c.pose !== "ok";
   const pointing = st && st.active === "point" && c.pose === "point";
   const hovering = dwellOn && st && c.hand && !c.fist && handReady && !st.active;
@@ -742,6 +742,60 @@ const clampCam = (x) => Math.max(0.4, Math.min(WORLD - 0.2, x));
 // fist was moving just before it opened, and slows to a stop. A fist that had stopped moving
 // before it opened leaves no fling.
 const GLIDE_DECAY = 0.08;   // share of the glide speed left after a second
+
+// Edge pan: a hand held near the left or right edge of the screen moves the view that way,
+// like pushing the field along (visitors did this on their own). It waits a moment first, so
+// a hand passing through the edge doesn't move anything, then speeds up gently; the deeper
+// into the edge, the faster. Not with a fist (that's the drag) or during another gesture.
+const EDGE_ZONE = 0.13;    // share of the screen width at each side that pans
+const EDGE_WAIT = 0.35;    // seconds in the edge before it starts
+const EDGE_SPEED = 0.75;   // screens a second, deep in the edge
+const edgePan = { side: 0, t: 0, v: 0 };
+function updateEdgePan(dt) {
+  const c = cursor();
+  const st = gestures && gestures.state;
+  const usable = window.showConfig?.edgePan !== false && show.playing() && st && c.visible && c.hand
+    && !c.fist && !st.active && field.camTarget === null && !seedPicker.open;
+  const side = !usable ? 0 : c.x < EDGE_ZONE ? -1 : c.x > 1 - EDGE_ZONE ? 1 : 0;
+  if (side !== edgePan.side) { edgePan.side = side; edgePan.t = 0; }
+  edgePan.t += dt;
+  let want = 0;
+  if (side && edgePan.t > EDGE_WAIT) {
+    const depth = Math.min(1, (side < 0 ? EDGE_ZONE - c.x : c.x - (1 - EDGE_ZONE)) / EDGE_ZONE);
+    want = side * EDGE_SPEED * (0.35 + 0.65 * depth);
+  }
+  edgePan.v += (want - edgePan.v) * Math.min(1, dt * (want ? 3 : 6));
+  if (Math.abs(edgePan.v) < 0.005) edgePan.v = 0;
+  if (edgePan.v) field.camX = clampCam(field.camX + edgePan.v * dt);
+}
+// While panning, a soft glow and arrow at that edge show what's happening (and that it's on
+// purpose). It brightens as the hand waits, then holds while the view moves.
+function drawEdgePan() {
+  if (!edgePan.side) return;
+  const k = Math.min(1, edgePan.t / EDGE_WAIT);
+  const side = edgePan.side;
+  const x0 = side < 0 ? 0 : W;
+  const w = W * EDGE_ZONE;
+  ctx.save();
+  const g = ctx.createLinearGradient(x0, 0, x0 - side * w, 0);
+  g.addColorStop(0, `rgba(255,248,220,${0.32 * k})`);
+  g.addColorStop(1, "rgba(255,248,220,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(side < 0 ? 0 : W - w, 0, w, H);
+  const ax = x0 - side * (34 + 8 * Math.sin(performance.now() / 160) * (edgePan.v ? 1 : 0));
+  const ay = H * 0.5;
+  ctx.globalAlpha = 0.35 + 0.65 * k;
+  ctx.lineWidth = 9;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#26301f";
+  ctx.beginPath();
+  ctx.moveTo(ax - side * 18, ay - 30);
+  ctx.lineTo(ax, ay);
+  ctx.lineTo(ax - side * 18, ay + 30);
+  ctx.stroke();
+  ctx.restore();
+}
 const FLING_WINDOW = 0.3;   // seconds after the last fist reading that its speed still counts
 const COAST_AFTER = 0.12;   // seconds without a fist reading before the drag coasts on its own
 const COAST_DECAY = 0.35;   // share of the coasting speed left after a second
@@ -2176,6 +2230,8 @@ function frame(nowMs) {
     if (!(gestures && gestures.state.active === "drag")) releaseDrag();
   }
 
+  updateEdgePan(dt);
+
   // Camera glide: the fling after a drag (or the arrow keys) slows to a stop.
   if (field.camV) {
     field.camX = clampCam(field.camX + field.camV * dt);
@@ -2221,6 +2277,7 @@ function frame(nowMs) {
   drawRain();
   drawEffects(dt);
   drawPestArrows();
+  drawEdgePan();
   drawGhosts(dt);
   drawCursor(c, hover);
   updateDwell(dt, c, hover);

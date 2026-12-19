@@ -38,6 +38,8 @@ window.showConfig = Object.freeze({
   // Rock on 🤘 (held a moment) ends a visit, with a "To leave" card in the top right showing
   // how. false turns both off; two thumbs up (or E) still ends it.
   leaveGesture: true,
+  // A hand held near the left or right edge of the screen moves the field that way.
+  edgePan: true,
   // Praying hands always bring rain (false: the classic game's chance, which can say no).
   rainAlways: true,
 });
