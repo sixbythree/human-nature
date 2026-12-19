@@ -4,7 +4,7 @@
 import { PLANT_INFO } from "./plant-info.js";
 import { SPECIES } from "./plants.js";
 import { FRUIT_NAMES } from "./farm.js";
-import { watchVisit } from "./show.js";
+import { watchVisit, saveSignup } from "./show.js";
 import { makeCard } from "./card.js";
 
 const $ = (id) => document.getElementById(id);
@@ -86,11 +86,65 @@ function render(visit, id) {
     $("yours-title").textContent = "What you harvested";
     $("yours").innerHTML = picked.map(([s, n]) => card(s, { yours: `You picked ${words(s, n)}` })).join("");
     $("others-section").hidden = true;
+    setupStay(visit, id);
     return;
   }
   $("title").textContent = "The ITP garden";
   $("state").textContent = id ? "We couldn't find that visit, but here is every plant in the garden." : "Every plant that grows in Human Nature, with real photos.";
   $("others").innerHTML = Object.keys(PLANT_INFO).map((s) => card(s, { full: false })).join("");
+}
+
+// Stay in the garden: a rating (🌻 1–5), name, email and an updates opt-in, saved privately.
+// The rating alone is enough; the email is needed only to get updates. Once sent, this
+// browser remembers it for this visit and shows the thank-you instead.
+const RATE_WORDS = ["", "Not for me", "It was OK", "Good", "Really good", "Loved it"];
+const sentKey = (id) => `human-nature-signup-${id}`;
+function thanks(rating, updates) {
+  $("stay").hidden = true;
+  $("stay-thanks").hidden = false;
+  const parts = [];
+  if (rating) parts.push(`You gave the garden ${rating} of 5.`);
+  if (updates) parts.push("We'll write when Human Nature grows.");
+  $("stay-thanks-note").textContent = parts.join(" ");
+}
+function setupStay(visit, id) {
+  try {
+    const sent = JSON.parse(localStorage.getItem(sentKey(id)) || "null");
+    if (sent) return thanks(sent.rating, sent.updates);
+  } catch { /* blocked */ }
+  $("stay").hidden = false;
+  if (visit.name) $("stay-name").value = visit.name;
+  let rating = 0;
+  const stars = [...$("stars").querySelectorAll("button")];
+  const setRating = (n) => {
+    rating = n;
+    stars.forEach((b, i) => { b.classList.toggle("on", i < n); b.setAttribute("aria-pressed", String(i < n)); });
+    $("rate-word").textContent = RATE_WORDS[n];
+  };
+  stars.forEach((b) => b.addEventListener("click", () => setRating(Number(b.dataset.n))));
+  $("stay").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = $("stay-name").value.trim();
+    const email = $("stay-email").value.trim();
+    const updates = $("stay-updates").checked;
+    const err = (msg) => { $("stay-error").textContent = msg; };
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err("That email doesn't look right.");
+    if (updates && !email) return err("Add your email to get updates.");
+    if (!rating && !email) return err("Pick a rating, or leave your email.");
+    err("");
+    $("stay-send").disabled = true;
+    $("stay-send").textContent = "Sending…";
+    try {
+      await saveSignup({ visit: id, name, email, rating, updates });
+      try { localStorage.setItem(sentKey(id), JSON.stringify({ rating, updates })); } catch { /* blocked */ }
+      thanks(rating, updates);
+    } catch (e2) {
+      console.error(e2);
+      err("That didn't send. Check your connection and try again.");
+      $("stay-send").disabled = false;
+      $("stay-send").textContent = "Send";
+    }
+  });
 }
 
 // The Firebase scripts load with defer, after this module may start.

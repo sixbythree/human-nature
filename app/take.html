@@ -48,6 +48,35 @@
     .others .photos img + img { display: none; }
     footer { margin-top: 3rem; color: var(--muted); font-size: 0.78rem; }
     .state { color: var(--muted); }
+    /* Stay in the garden: a rating, name, email and updates opt-in (saved privately). */
+    .stay { margin: 1.6rem 0 0; padding: 1.3rem 1.3rem 1.4rem; border-radius: 18px; background: #fdfcf6; box-shadow: 0 6px 20px rgb(40 50 30 / 8%); }
+    .stay[hidden] { display: none; }
+    .stay h2 { margin: 0 0 0.3rem; }
+    .stay .sub { margin: 0 0 1.1rem; color: var(--muted); }
+    .stay label.f { display: block; margin: 0 0 0.9rem; font-weight: 600; font-size: 0.9rem; }
+    .stay input[type=text], .stay input[type=email] { display: block; width: 100%; margin-top: 0.3rem; padding: 0.7rem 0.85rem; border: 1px solid rgb(31 42 28 / 22%); border-radius: 12px; background: #fff; font: 400 1rem "Inter", sans-serif; color: var(--text); }
+    .stay input:focus-visible, .stars button:focus-visible, .send:focus-visible { outline: 3px solid rgb(242 200 75 / 70%); outline-offset: 1px; }
+    .stay .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+    @media (max-width: 560px) { .stay .row { grid-template-columns: 1fr; } }
+    .rate { margin: 0 0 1rem; padding: 0; border: 0; }
+    .rate legend { padding: 0; font-weight: 600; font-size: 0.9rem; }
+    .stars { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.35rem; }
+    .stars button { width: 3rem; height: 3rem; border: 2px solid rgb(31 42 28 / 16%); border-radius: 14px; background: #fff; font-size: 1.6rem; line-height: 1; cursor: pointer; filter: grayscale(1); opacity: 0.55; transition: transform 0.15s; }
+    .stars button.on { filter: none; opacity: 1; background: #fbe9c6; border-color: #f2c84b; }
+    .stars button:hover { transform: translateY(-2px); }
+    .rate-word { margin-left: 0.4rem; align-self: center; color: var(--muted); font-size: 0.9rem; }
+    .opt { display: flex; gap: 0.6rem; align-items: center; margin: 0.2rem 0 1.1rem; font-size: 0.95rem; }
+    .opt input { width: 1.2rem; height: 1.2rem; accent-color: var(--green); }
+    .send { padding: 0.75rem 1.5rem; border: 0; border-radius: 999px; background: var(--text); color: #fdfcf6; font: 600 1rem "Inter", sans-serif; cursor: pointer; }
+    .send:disabled { opacity: 0.6; cursor: default; }
+    .stay-error { margin: 0.7rem 0 0; color: #a33a22; font-size: 0.9rem; }
+    .stay-error:empty { display: none; }
+    .fine2 { margin: 0.8rem 0 0; color: var(--muted); font-size: 0.78rem; }
+    .thanks { text-align: center; padding: 1.6rem 1.3rem; }
+    .thanks .big { font-size: 2.4rem; }
+    .thanks h2 { margin: 0.3rem 0; }
+    .thanks p { margin: 0.2rem 0 0; color: var(--muted); }
+    @media (prefers-reduced-motion: reduce) { .stars button { transition: none; } }
   </style>
 </head>
 <body>
@@ -64,6 +93,29 @@
       <span>Your garden title</span>
       <strong id="gt-name"></strong>
       <p id="gt-why"></p>
+    </div>
+    <form id="stay" class="stay" hidden novalidate>
+      <h2>Stay in the garden</h2>
+      <p class="sub">How was your time in the garden? Rate it, and leave your email if you'd like to hear when Human Nature grows.</p>
+      <fieldset class="rate"><legend>Your rating</legend>
+        <div class="stars" id="stars">
+          <button type="button" data-n="1" aria-label="1 of 5" aria-pressed="false">🌻</button><button type="button" data-n="2" aria-label="2 of 5" aria-pressed="false">🌻</button><button type="button" data-n="3" aria-label="3 of 5" aria-pressed="false">🌻</button><button type="button" data-n="4" aria-label="4 of 5" aria-pressed="false">🌻</button><button type="button" data-n="5" aria-label="5 of 5" aria-pressed="false">🌻</button>
+          <span class="rate-word" id="rate-word" aria-live="polite"></span>
+        </div>
+      </fieldset>
+      <div class="row">
+        <label class="f">Name<input id="stay-name" type="text" maxlength="80" autocomplete="name"></label>
+        <label class="f">Email<input id="stay-email" type="email" maxlength="200" placeholder="you@example.com" autocomplete="email"></label>
+      </div>
+      <label class="opt"><input id="stay-updates" type="checkbox"> <span>Send me updates about Human Nature</span></label>
+      <button id="stay-send" class="send" type="submit">Send</button>
+      <p id="stay-error" class="stay-error" role="alert"></p>
+      <p class="fine2">Only the maker sees this. Your email never shows in the gallery, and you can ask to be taken off any time.</p>
+    </form>
+    <div id="stay-thanks" class="stay thanks" hidden>
+      <div class="big">🌱</div>
+      <h2>Thank you for tending to ITP's digi garden!</h2>
+      <p id="stay-thanks-note"></p>
     </div>
     <p class="links"><a href="gardeners.html">See every gardener and their garden title →</a></p>
     <div id="haul" class="haul"></div>

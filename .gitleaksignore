@@ -4,3 +4,4 @@ original/firebase-config.js:gcp-api-key:3
 app/show-config.js:gcp-api-key:7
 # Firebase uid of the gallery admin account (an identifier, not a secret; the password is in the gitignored tools/.admin-login)
 firestore.rules:generic-api-key:16
+firestore.rules:generic-api-key:31

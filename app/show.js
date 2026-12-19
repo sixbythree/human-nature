@@ -715,6 +715,27 @@ export async function deleteVisit(id) {
   await d.collection("visits").doc(id).delete();
 }
 
+// Sign-ups from each visitor's own page: name, email, rating (0 = none, 1–5) and whether they
+// want updates. Only the gallery admin can read them back (firestore.rules).
+export async function saveSignup({ visit, name, email, rating, updates }) {
+  const d = await db();
+  if (!d) throw new Error("not set up");
+  await d.collection("signups").add({
+    visit: String(visit || "").slice(0, 40),
+    name: String(name || "").trim().slice(0, 80),
+    email: String(email || "").trim().slice(0, 200),
+    rating: Math.max(0, Math.min(5, Math.round(Number(rating) || 0))),
+    updates: !!updates,
+    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+  });
+}
+export async function loadSignups() {
+  const d = await db();
+  if (!d) throw new Error("not set up");
+  const snap = await d.collection("signups").orderBy("createdAt", "desc").get();
+  return snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+}
+
 // The take-home page reads this too.
 export async function loadVisit(id) {
   const d = await db();

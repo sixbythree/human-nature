@@ -1,7 +1,7 @@
 // The gardeners gallery: every visitor's portrait and garden title, newest first.
 // It listens to Firestore, so new gardeners appear by themselves as people finish.
 
-import { watchVisits, adminSignIn, adminSignOut, isAdmin, deleteVisit } from "./show.js";
+import { watchVisits, adminSignIn, adminSignOut, isAdmin, deleteVisit, loadSignups } from "./show.js";
 import { SPECIES } from "./plants.js";
 import { FRUIT_NAMES } from "./farm.js";
 
@@ -64,6 +64,7 @@ async function setAdmin(on) {
   $("admin-password").hidden = on;
   $("admin-go").hidden = on;
   $("admin-out").hidden = !on;
+  $("admin-signups").hidden = !on;
   render(last);
 }
 
@@ -77,6 +78,28 @@ function adminSetup() {
     catch (err) { console.error(err); $("admin-state").textContent = "That password didn't work."; }
   });
   $("admin-out").addEventListener("click", async () => { await adminSignOut(); await setAdmin(false); restart(); });
+  // Everyone who filled in "Stay in the garden" on their own page, newest first.
+  $("admin-signups").addEventListener("click", async () => {
+    const b = $("admin-signups");
+    b.disabled = true;
+    try {
+      const rows = (await loadSignups()).map((s) => [
+        s.createdAt?.toDate ? s.createdAt.toDate().toISOString() : "", s.name, s.email, s.rating || "", s.updates ? "yes" : "no", s.visit,
+      ]);
+      const csv = [["sent", "name", "email", "rating", "wants updates", "visit"], ...rows]
+        .map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      a.download = `human-nature-signups-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      $("admin-state").textContent = `Signed in as admin. ${rows.length} sign-up${rows.length === 1 ? "" : "s"} downloaded.`;
+    } catch (err) {
+      console.error(err);
+      $("admin-state").textContent = "Couldn't load the sign-ups.";
+    }
+    b.disabled = false;
+  });
   $("grid").addEventListener("click", async (e) => {
     const b = e.target.closest(".del");
     if (!b) return;
