@@ -563,7 +563,7 @@ export function frame(dt, c) {
   if (stage === "opening") $("away-banner").hidden = true;
   // How to leave: in the corner while playing (not during the practice round), the gesture
   // drawn moving; it lights up while someone holds it.
-  const leaving = stage === "playing" && !hooks.practicing?.();
+  const leaving = cfg().leaveGesture !== false && stage === "playing" && !hooks.practicing?.();
   $("done-button").hidden = !leaving;
   if (leaving) {
     const cv = $("exit-pic");

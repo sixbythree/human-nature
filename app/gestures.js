@@ -958,7 +958,7 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
       const five = live.filter((tr) => high(tr) && openish(tr));
       const otherUp = live.some((tr) => !five.includes(tr) && high(tr));
       state.debug.exit = { high: live.filter(high).length, open: live.filter(openish).length, five: five.length, otherUp, sun: state.sun, head: headV != null };
-      if (five.length === 1 && !otherUp && !state.sun && active !== "drag") {
+      if (window.showConfig?.leaveGesture !== false && five.length === 1 && !otherUp && !state.sun && active !== "drag") {
         exitTime += dt;
         if (exitTime > TUNING.exitHold && !exitFired) {
           exitFired = true;

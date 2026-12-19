@@ -35,6 +35,9 @@ window.showConfig = Object.freeze({
   // (wrist to middle knuckle, in screen heights; about 0.12 at arm's length, 0.04 at 2 m).
   // The [ and ] keys tune it on site, and that's saved on the computer over this.
   handMinSize: 0.055,
+  // One open hand held up high ends a visit, with a "To leave" card in the corner showing how.
+  // Off while a smoother way to leave is worked out: two thumbs up (or E) still ends it.
+  leaveGesture: false,
   // Praying hands always bring rain (false: the classic game's chance, which can say no).
   rainAlways: true,
 });
