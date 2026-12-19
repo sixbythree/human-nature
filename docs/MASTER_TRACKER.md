@@ -72,7 +72,7 @@ Version 1.4.0 · updated 2026-12-18
 - [ ] Calibrate height (`H`) and hand distance (`[` `]`) on site; real-camera test of leave gesture, raised-hands sun, fists, practice fade
 - [ ] Delete Sammy's test visits from the gallery (`gardeners.html?admin`)
 - [ ] Decide: multiple hands (only the two closest garden, extras faded + note) — proposed, not built
-- [ ] Optional: page or redirect at six-hq.com/human-nature (404 now; nothing in the show links there)
+- [x] six-hq.com/human-nature serves the garden itself (Vercel rewrite on portfolio master `4211a4d`, `<base>` in app/index.html); checked live 2026-12-19
 - [ ] Delete visits from Firestore after the show if wanted (console or `firebase firestore:delete`)
 - [ ] Live-camera gesture test with real people — especially the new pose classifier; tune thresholds at the top of `app/gestures.js` from the `D` numbers
 
