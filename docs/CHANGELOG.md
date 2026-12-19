@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.10.0 — 2026-12-19
+
+- **Garden on six-hq.com**: six-hq.com/human-nature serves the show itself (portfolio rewrite on `master`, `<base>` in `app/index.html`). Run the show from one URL only: the garden saves to Firebase every 30 s and loads the newer copy on start.
+- **Rock on 🤘 to leave**: index and pinky out, middle and ring folded (thumb either way), either hand, any height, held 1.2 s. Replaces the raised open hand (hard to get, easy to trigger). The top-right card reads "To leave · rock on 🤘 and hold it" with a shaking 🤘; the time-out card, practice toast and meter text match. `leaveGesture` in `show-config.js` turns it off. Two thumbs up and E still end a visit.
+- **Edge pan**: a hand (not a fist, no other gesture) held in the outer 13% of the screen for 0.35 s moves the field that way, up to 0.75 screens a second, with a glow and arrow at that edge. Fist drag unchanged. `edgePan` switch in `show-config.js`.
+- **Wave twice to skip practice**: two wind gusts within 6 s skip the practice round; the first says "Wave again to skip practice". The skip button reads "wave twice, or hover here".
+- **Stay in the garden**: each visitor's page (take.html, their goodbye QR) has a sign-up card: 🌻 1–5 rating, name (pre-filled), email and "Send me updates about Human Nature"; then "Thank you for tending to ITP's digi garden!". Saved to a private `signups` collection (anyone adds, only the gallery admin reads); `gardeners.html?admin` downloads them as a CSV.
+- **Faster gallery**: reads only the card fields over Firestore's REST API (never the full portraits), no sign-in; the newest gardener and your own card show at once, the rest in pages of 24 behind a growing-seedling loader; checks for new gardeners every 15 s.
+
 ## 1.9.1 — 2026-12-18
 
 - **Gallery on six-hq.com**: six-hq.com/human-nature-gardeners serves the gallery itself (portfolio rewrite) instead of redirecting to GitHub; gardener pages open there too.

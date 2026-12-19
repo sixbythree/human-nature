@@ -1,6 +1,6 @@
 # Master tracker — Human Nature
 
-Version 1.4.0 · updated 2026-12-18
+Version 1.10.0 · updated 2026-12-19
 
 ## Done
 - [x] Class version (1.0.0), frozen in `original/`
@@ -61,10 +61,18 @@ Version 1.4.0 · updated 2026-12-18
 - [x] six-hq.com/human-nature-gardeners serves the gallery itself (Vercel rewrite on portfolio master `a3330e7`, `<base>` in gardeners.html); checked live: 10 cards, gardener pages open on six-hq
 - [x] Leave gesture loosened (four fingers out, above the head, 1.5 s, `D` "leave:" line); M shows the corner camera in the show; "You" badge removed (1.9.1)
 - [x] Peace sign opens the guide in the show (T still works); praying hands drawn like 🙏; helpers with left-facing heads no longer walk backwards; sound always on with a "Click for sound" badge (1.9.0)
+- [x] six-hq.com/human-nature serves the garden itself (portfolio master `4211a4d`, `<base>` in app/index.html); the show runs from that one URL (1.10.0)
+- [x] Rock on 🤘 (1.2 s, either hand) ends a visit, replacing the raised open hand; "To leave" card, time-out card, toast and meter updated; `leaveGesture` switch (1.10.0)
+- [x] Edge pan: hand held at the left/right edge moves the field, with an edge glow and arrow; `edgePan` switch (1.10.0)
+- [x] Two waves (wind gusts within 6 s) skip the practice round (1.10.0)
+- [x] "Stay in the garden" sign-up on each visitor's page (rating, name, email, updates opt-in) → private `signups` collection, rules deployed and tested; admin CSV download (1.10.0)
+- [x] Gallery loads fast: REST with a field mask, newest/own card first, pages of 24 behind a seedling loader, polls every 15 s (1.10.0)
 
 ## In progress / blocked on accounts
 - [ ] Show computer: launch Chrome with `--autoplay-policy=no-user-gesture-required` so sound needs no click
-- [ ] Real-camera test of the peace-sign guide, the new praying-hands drawing and the looser leave gesture
+- [ ] Real-camera test of 🤘 to leave, edge pan and the two-wave practice skip (tune `EDGE_*` in script.js, rock pose in gestures.js with `D`)
+- [ ] Send one real sign-up from a phone on a visitor page; check it in the admin CSV, then delete it in the Firebase console
+- [ ] Real-camera test of the peace-sign guide and the new praying-hands drawing
 - [ ] EmailJS IDs — blocks email option
 - [ ] Gemini billing — blocks painted portraits (free tier has 0 image quota)
 - [ ] Restart `npm run dev` so the disk-save server is running (the old `npx serve` doesn't save)
@@ -72,7 +80,6 @@ Version 1.4.0 · updated 2026-12-18
 - [ ] Calibrate height (`H`) and hand distance (`[` `]`) on site; real-camera test of leave gesture, raised-hands sun, fists, practice fade
 - [ ] Delete Sammy's test visits from the gallery (`gardeners.html?admin`)
 - [ ] Decide: multiple hands (only the two closest garden, extras faded + note) — proposed, not built
-- [x] six-hq.com/human-nature serves the garden itself (Vercel rewrite on portfolio master `4211a4d`, `<base>` in app/index.html); checked live 2026-12-19
 - [ ] Delete visits from Firestore after the show if wanted (console or `firebase firestore:delete`)
 - [ ] Live-camera gesture test with real people — especially the new pose classifier; tune thresholds at the top of `app/gestures.js` from the `D` numbers
 
