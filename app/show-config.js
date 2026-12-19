@@ -28,7 +28,7 @@ window.showConfig = Object.freeze({
   connectUrl: "https://www.six-hq.com/human-nature-gardeners",
   // Seconds without anyone in view before a visit ends by itself.
   leaveAfter: 15,
-  // Seconds the goodbye screen waits with nobody in view before going back to the start.
+  // Seconds the goodbye screen stays up before going back to the start.
   goodbyeIdle: 15,
   // The goodbye screen (QR code, email) stays until "Next person" is pressed.
   // Hands further from the camera than this don't count: the hand's size in the picture

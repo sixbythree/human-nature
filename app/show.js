@@ -558,9 +558,10 @@ export function frame(dt, c) {
     if (warn) $("away-text").textContent = `Going back to the start in ${Math.max(1, Math.ceil(leaveAfter - goneFor))}…`;
     if (goneFor > leaveAfter) toGoodbye();
   } else if (stage === "goodbye") {
-    // The goodbye screen stays while someone is there (scanning the code); 15 s with nobody
-    // in view, and it goes back to the start. Next person, N, Enter or Space go at once.
-    goneFor = someone ? 0 : goneFor + dt;
+    // The goodbye screen goes back to the start goodbyeIdle seconds after it appears, whoever
+    // is still in view (people walking past kept it up forever). The last 5 s count down.
+    // Next person, N, Enter or Space go at once.
+    goneFor += dt;
     const idleAfter = cfg().goodbyeIdle || 15;
     const warn = goneFor > idleAfter - 5;
     $("away-banner").hidden = !warn;
