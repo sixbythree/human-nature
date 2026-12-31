@@ -108,8 +108,8 @@ export function unpackPlants(list) {
 
 // ---------- browser storage ----------
 
-// The Winter Show (the default; ?classic is the old game) keeps its collective garden apart from everyday saves.
-const SHOW_MODE = !new URLSearchParams(location.search).has("classic");
+// The Winter Show (?itp) keeps its collective garden apart from everyday saves.
+const SHOW_MODE = new URLSearchParams(location.search).has("itp");
 const LOCAL_KEY = SHOW_MODE ? "human-nature-show-garden-v1" : "human-nature-profile-v2";
 const OLD_KEY = "human-nature-field-v1";
 

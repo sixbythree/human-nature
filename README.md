@@ -8,7 +8,7 @@ Human Nature began as Assignment 8 for *Shared Minds* (NYU ITP, Fall 2026). Make
 
 | Folder | What it is |
 | --- | --- |
-| [`app/`](app/) | The working version, being developed for the Winter Show |
+| [`app/`](app/) | The working version: your own garden. Add `?itp` for Winter Show mode |
 | [`original/`](original/) | The class version as submitted on 2026-11-03, frozen. Includes the assignment brief |
 | `media/` | Local recordings (not committed; `*.mov` is gitignored) |
 

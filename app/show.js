@@ -1,5 +1,5 @@
-// Winter Show mode: the default (add ?classic to the address for the old single-player game,
-// with its intro, market and farms). One collective garden that every visitor
+// Winter Show mode: add ?itp to the address. (Without it the page is the everyday game: your own
+// garden, with its intro, market and farms.) One collective garden that every visitor
 // tends in turn. Each visit:
 //   opening  the camera turns you into a plant person; hold still and your portrait is taken
 //   playing  you tend the shared garden; what you pick and the seeds you get back are yours
@@ -19,7 +19,7 @@ import { drawThumbsUp, drawHand, POSES } from "./hand-art.js";
 import { makeCard, download } from "./card.js";
 import { createRecorder } from "./recorder.js";
 
-export const SHOW = !new URLSearchParams(location.search).has("classic");
+export const SHOW = new URLSearchParams(location.search).has("itp");
 if (SHOW) document.body.dataset.show = "true";
 
 const $ = (id) => document.getElementById(id);
@@ -76,6 +76,8 @@ function newId() {
 }
 
 // The collective garden is also kept in Firestore, so it survives a crash or a new computer.
+// Only the gallery admin may save it (firestore.rules): sign in at gardeners.html?admin in the same
+// browser and on the same site before running a show. Anyone else's changes stay in their browser.
 let lastGardenSave = 0;
 export async function saveGarden(profile) {
   if (!SHOW || performance.now() - lastGardenSave < 30000) return;

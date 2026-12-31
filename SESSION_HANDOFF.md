@@ -4,6 +4,10 @@
 
 **Day 1 done:** 55 visits saved. Reel frames for all of them (plus the poster) are on Sammy's Desktop in "Human Nature – Day 1 Frames"; `tools/reel-frames.py` makes day 2's (see roadmap). Firestore backed up to `backup/sixbythree/human-nature/db-backups/`.
 
+**After the show (2026-12-31):** the main link now opens the everyday game, each player's own garden. The show runs only with `?itp` (https://www.six-hq.com/human-nature?itp). The ITP garden is look-only for the public: to run a show and have it saved, first sign in at https://www.six-hq.com/human-nature-gardeners?admin in the same browser. Older notes below that call the show the default, or mention `?classic`, are out of date.
+
+**Solo game decisions:** calm and educational; no portrait; classmates, 370 Jay St and the street only in the ITP garden; people with ITP access can look, not tend. Next: remove ITP things from the solo game, practice round and new intro; then your gardener, plant book, lasting titles; then neighbors and ITP travel/access.
+
 **Run the show from https://www.six-hq.com/human-nature** (one URL only, one tab: the garden is saved to Firebase every 30 s and the newer copy loads on start; two copies open overwrite each other). Also live at https://sixbythree.github.io/human-nature/app/. Locally: `npm run dev` → http://localhost:3000/app/ (`?classic` for the old game, `&debug` for the `D` overlay).
 
 **New in 1.11.0:** hidden photobooth (open hand 2 s on 370 Jay St, or `B`): mirrored camera, two thumbs up for a 4-photo strip, saved to the visitor's page; 🤘 leaves. Visit recording (`K`, to Downloads). Goodbye is just portrait, title and a big "Scan me!", back to start after 15 s. Edge pan off (fist drag only). **Show computer:** turn off macOS Video Effects → Background (it turns the camera background blue).
