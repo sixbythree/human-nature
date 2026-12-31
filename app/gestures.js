@@ -9,9 +9,8 @@
 //   fist    close a hand and move it                                  -> drag the view
 //   point   index finger out, the others curled: rest it on a plant   -> select / pick a plant
 //   pinch   thumb and index touching, the other three folded down     -> select / pick a plant, close
-//   peace   index and middle up, the others curled, moved left/right  -> choose a seed (held)
-//   T       a time-out: one flat hand upright, the other flat across its fingertips -> show the gestures
-//   peace   (the show, where seeds aren't chosen by gesture) a peace sign held up -> show the gestures
+//   peace   index and middle up, the others curled, held up           -> show the gestures
+//   T       a time-out (one flat hand across the other's fingertips) does the same
 //
 // Rays and praying are read from the body when it's in view, and from the two hands when
 // you're too close for the camera to see your shoulders.
@@ -94,10 +93,10 @@ export const TUNING = {
   poseHold: { open: 0.1, fist: 0.1, pinch: 0.12, ok: 0.18, point: 0.15, peace: 0.2, rock: 0.15 },
   unclearGrace: 0.35,
   sowEvery: 0.2,        // seconds between seeds while sowing
-  pointHold: 0.1,       // extra seconds pointing (or making a peace sign) before it counts
-  pointRelease: 0.25,   // seconds without it before it ends (a peace sign then chooses the seed)
+  pointHold: 0.1,       // extra seconds pointing before it counts
+  pointRelease: 0.25,   // seconds without it before it ends
   tHold: 0.5,           // seconds the time-out T must be held to show the gestures
-  peaceHold: 0.45,      // seconds a peace sign must be held to show the gestures (the show)
+  peaceHold: 0.45,      // seconds a peace sign must be held to show the gestures
   palmHold: 0.5,        // seconds one open hand held still counts as a resting palm
   palmStill: 0.8,       // …moving less than this many hand sizes
   dupGap: 0.45,         // two hands found this close (hand sizes) are one hand found twice
@@ -204,7 +203,6 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
   let countFired = 0;
   const countLog = [];
   let sowHand = null;
-  let seedHand = null;
   let lastSow = 0;
   // One gesture at a time. `active` is the held gesture running now ("sun", "rain", "sow"
   // or "drag"); while it runs, no other gesture can start. When any gesture ends or fires,
@@ -218,7 +216,6 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     active = null;
     dragHand = null;
     sowHand = null;
-    seedHand = null;
     pointHand = null;
     quietUntil = Math.max(quietUntil, t + quiet);
   }
@@ -807,7 +804,7 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
       tr.ok = tr.pose === "ok";
       // Fist.
       tr.fist = tr.pose === "fist";
-      // Pointing (select a plant) and the peace sign (choose a seed), each held for a moment.
+      // Pointing (select a plant) and the peace sign (the guide), each held for a moment.
       for (const [pose, key] of [["point", "point"], ["peace", "peace"]]) {
         const since = `${key}Since`, notSince = `not${key}Since`;
         if (tr.pose === pose) {
@@ -895,8 +892,8 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     if (!bodyFresh) state.bodyPts = null;
 
     // The time-out T shows the gestures. It's checked first, so it isn't read as anything else.
-    // In the show (no seed gestures), a peace sign held up does it too: much easier to get.
-    const peaceUp = !seedGestures && active !== "drag" && tracked.some((tr) => t - tr.t < keep(0.25) && !tr.lost && tr.peace);
+    // A peace sign held up does it too: much easier to get, and the one we teach.
+    const peaceUp = active !== "drag" && tracked.some((tr) => t - tr.t < keep(0.25) && !tr.lost && tr.peace);
     const timeout = checkT() || peaceUp;
     if (timeout) {
       tTime += dt;
@@ -912,7 +909,7 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
       if (tTime === 0) tFired = false;
     }
     const tForming = tTime > 0;
-    // For the on-screen meter (the show): how far along a peace-sign hold is.
+    // For the show's on-screen meter: how far along a peace-sign hold is.
     state.guideProgress = peaceUp && !tFired ? Math.min(1, tTime / TUNING.peaceHold) : 0;
     state.debug.guide = { peace: tracked.filter((tr) => !tr.lost && tr.peace).length, raw: tracked.filter((tr) => !tr.lost && tr.rawPose === "peace").length };
 
@@ -987,7 +984,6 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     if (!tForming && (bodySun || handSun)) {
       if (active === "rain" || active === "sow" || active === "point") endActive(t, 0);
       if (active === "drag") endDrag(t);
-      if (active === "seeds") { endActive(t, 0); onEvent("seedsDone", { cancel: true }); }
       oTime += dt;
       oMissing = 0;
       if (!state.sun && oTime > TUNING.oHold && active === null && t >= quietUntil) {
@@ -1018,7 +1014,6 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
       if (active !== "rain" && prayTime > TUNING.prayHold) {
         if (active === "drag") endDrag(t);
         if (active === "sow" || active === "point") endActive(t, 0);
-        if (active === "seeds") { endActive(t, 0); onEvent("seedsDone", { cancel: true }); }
         if (active === null) active = "rain";
       }
     } else {
@@ -1050,10 +1045,6 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     if (active === "drag" && (!dragHand || t - dragHand.t > keep(TUNING.dragLost))) endDrag(t);
     if (active === "sow" && !(sowHand && tracked.includes(sowHand) && fresh(sowHand) && sowHand.ok)) endActive(t, TUNING.afterHeld);
     if (active === "point" && !(pointHand && tracked.includes(pointHand) && pointHand.point)) endActive(t, 0.15);
-    if (active === "seeds" && !(seedHand && tracked.includes(seedHand) && seedHand.peace)) {
-      endActive(t, TUNING.afterHeld);
-      onEvent("seedsDone", {});
-    }
     if (free(t)) {
       const fistHand = tracked.find((tr) => fresh(tr) && tr.fist);
       if (fistHand) {
@@ -1064,18 +1055,13 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
       }
     }
     if (free(t)) {
-      // seedGestures off (the show): the OK sign and the peace sign do nothing; helpers sow.
+      // seedGestures off (the show): the OK sign does nothing; helpers sow.
       const okHand = seedGestures && tracked.find((tr) => fresh(tr) && tr.ok);
-      const peace = seedGestures && tracked.find((tr) => fresh(tr) && tr.peace);
       const pointer = tracked.find((tr) => fresh(tr) && tr.point);
       if (okHand) {
         active = "sow";
         sowHand = okHand;
         lastSow = 0;
-      } else if (peace) {
-        active = "seeds";
-        seedHand = peace;
-        onEvent("seedsOpen", {});
       } else if (pointer) {
         active = "point";
         pointHand = pointer;
@@ -1095,14 +1081,7 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
       h.back = active === "rain";
       h.pinch = !!tr.pinchFired && active !== "sow";
       h.sow = active === "sow" && tr === sowHand;
-      h.point = (active === "seeds" && tr === seedHand) || (active === "point" && tr === pointHand);
-    }
-    // While choosing a seed, where the two raised fingertips are (screen 0..1).
-    if (active === "seeds" && seedHand) {
-      const tips = state.hands[tracked.indexOf(seedHand)]?.pts;
-      state.seedPick = tips ? { x: (tips[8].x + tips[12].x) / 2, y: (tips[8].y + tips[12].y) / 2 } : state.seedPick;
-    } else {
-      state.seedPick = null;
+      h.point = active === "point" && tr === pointHand;
     }
     // Counting fingers (1 to 4 held up, thumb not counted), for flipping pages of the
     // gestures card. Fires once each time a new count has been held for a moment.
@@ -1179,7 +1158,6 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     if (state.sun) state.label = "O: the sun is out";
     else if (active === "rain") state.label = "Praying hands: rain";
     else if (active === "sow") state.label = "OK sign: sowing seeds";
-    else if (active === "seeds") state.label = "Peace sign: choose a seed";
     else if (active === "point") state.label = "Pointing: rest on a plant";
     else if (active === "drag") state.label = "Fist: dragging";
     else if (t < flash.until) state.label = flash.text[0].toUpperCase() + flash.text.slice(1);

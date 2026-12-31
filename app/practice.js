@@ -11,7 +11,7 @@ const ALL_STEPS = [
   { anim: "sow", title: "Sow seeds", how: "Hold up an OK sign over the soil" },
   { anim: "pick", title: "Look at a plant", how: "Point at a plant and hold still" },
   { anim: "look", title: "Look around", how: "Make one fist (just one hand), pull it sideways, let go" },
-  { anim: "t", title: "Open the guide", how: "Make a T with your hands to see every gesture" },
+  { anim: "t", title: "Open the guide", draw: "peace", how: "Hold up a peace sign to see every gesture" },
 ];
 const STUCK = 15;   // seconds on one step before it moves on by itself
 const FADE = 0.45;  // seconds a done card takes to fade out before the next one fades in
@@ -21,11 +21,9 @@ const NICE = 3;     // seconds between a gesture done and the next step (a breat
 // button can't be hovered for this long at the start (waving twice or a click still work).
 const SKIP_GRACE = 5;
 
-export function createPractice({ $, sound, onDone, skip = [], peaceGuide = false }) {
-  // Steps left out for this show (sowing, when the helpers plant instead). With peaceGuide
-  // (the show) the guide opens with a peace sign instead of the T.
-  const STEPS = ALL_STEPS.filter((s) => !skip.includes(s.anim))
-    .map((s) => (peaceGuide && s.anim === "t" ? { ...s, draw: "peace", how: "Hold up a peace sign to see every gesture" } : s));
+export function createPractice({ $, sound, onDone, skip = [] }) {
+  // Steps left out for this show (sowing, when the helpers plant instead).
+  const STEPS = ALL_STEPS.filter((s) => !skip.includes(s.anim));
   let step = -1;
   let t = 0;
   let tryingAt = -10;

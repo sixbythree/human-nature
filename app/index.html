@@ -69,7 +69,7 @@
     <button id="new-field" class="ghost" type="button">New field</button>
   </header>
 
-  <button id="seed-chip" class="seed-chip" type="button" title="Choose a seed: click, press 1–0, or point one finger up">
+  <button id="seed-chip" class="seed-chip" type="button" title="Choose a seed: click, press 1–0, or point at it and hold">
     <span id="seed-swatch" class="seed-swatch"></span>
     <span class="seed-chip-label">Sowing</span>
     <strong id="seed-name">Tomato</strong>
@@ -78,7 +78,7 @@
 
   <section id="seed-picker" class="seed-picker" hidden aria-label="Choose a seed">
     <p class="seed-picker-title">Choose a seed
-      <span class="seed-picker-hint gesture-only">Move your pointing hand left or right, then drop it to choose</span>
+      <span class="seed-picker-hint gesture-only">Point at a seed and hold. Make a fist to close</span>
       <span class="seed-picker-hint mouse-only">Click one, or press 1–0</span>
     </p>
     <div id="seed-cards" class="seed-cards"></div>
@@ -117,7 +117,7 @@
     <span id="nudge-sub" class="nudge-sub"></span>
   </div>
 
-  <!-- The gestures card: make a time-out T with your hands, or in the show a peace sign (or press G). It pauses the garden. -->
+  <!-- The gestures card: hold up a peace sign (or press G; a time-out T works too). It pauses the garden. -->
   <section id="controls" class="controls" hidden aria-labelledby="controls-title">
     <h2 id="controls-title">How to grow the garden</h2>
     <nav class="controls-tabs show-only" aria-label="Pages">
@@ -129,7 +129,7 @@
       <li><canvas data-anim="sun"></canvas><strong>Sun</strong><span>Raise both hands up high</span></li>
       <li><canvas data-anim="rain"></canvas><strong>Rain</strong><span>Put your hands together</span></li>
       <li class="sow-only"><canvas data-anim="sow"></canvas><strong>Sow</strong><span>Hold up an OK sign</span></li>
-      <li class="sow-only"><canvas data-anim="seeds"></canvas><strong>Choose a seed</strong><span>Peace sign, slide, drop it</span></li>
+      <li class="sow-only"><canvas data-anim="seeds"></canvas><strong>Choose a seed</strong><span>Point at the Sowing button and hold, then at a seed</span></li>
       <li><canvas data-anim="pick"></canvas><strong>Pick</strong><span>Point at a plant and hold</span></li>
       <li><canvas data-anim="cut"></canvas><strong>Cut weeds, shoo bugs</strong><span>Point at a weed, then chop. Chop near a bug to shoo it</span></li>
       <li><canvas data-anim="look"></canvas><strong>Look around</strong><span>One fist, pull, let go</span></li>
@@ -173,8 +173,8 @@
       <li><strong>Cut</strong> Pinch a plant, then karate chop: swing one flat hand down fast <kbd>C</kbd></li>
       <li><strong>Look</strong> Close one fist and pull <kbd>drag</kbd></li>
       <li><strong>Name / pick</strong> Point at a plant and hold, or pinch it (thumb and index touching, other fingers folded) to see what it is and pick ripe fruit; pinch empty ground or move away to close <kbd>click</kbd></li>
-      <li><strong>Choose seeds</strong> Make a peace sign, move left or right, then drop it <kbd>1–0</kbd></li>
-      <li><strong>See them all</strong> Make a T with your hands <kbd>G</kbd></li>
+      <li><strong>Choose seeds</strong> Point at the Sowing button at the bottom and hold, then point at a seed and hold <kbd>1–0</kbd></li>
+      <li><strong>See them all</strong> Hold up a peace sign <kbd>G</kbd></li>
       <li class="camera-only"><button id="practice-again" class="ghost" type="button">Practice again</button></li>
     </ul>
   </section>

@@ -317,7 +317,7 @@ export const CARD_ANIMS = {
       ctx.strokeStyle = INK;
       ctx.stroke();
     });
-    drawHand(ctx, { x, y: 92, size: 27, side: "right", pose: POSES.peace });
+    drawHand(ctx, { x, y: 92, size: 27, side: "right", pose: POSES.point });
   },
 
   pick(ctx, t) {

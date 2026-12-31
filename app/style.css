@@ -1997,3 +1997,7 @@ body:not([data-show="true"]) .controls-bottom .controls-foot li { flex-direction
   body:not([data-show="true"]) .controls-bottom { margin-top: 0.6rem; }
   body:not([data-show="true"]) .controls-foot canvas { width: 3.8rem; }
 }
+/* Pointed at (the Sowing button or a seed): it fills from the left until it's chosen. */
+.seed-chip[data-active="true"],
+.seed-card[data-active="true"] { background: linear-gradient(90deg, #f2c84b var(--fill, 0%), #fff var(--fill, 0%)); }
+.seed-chip[data-active="true"] { box-shadow: 0 0 0 3px #26301f; }

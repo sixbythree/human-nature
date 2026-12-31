@@ -27,15 +27,13 @@ const practice = createPractice({
   $: (id) => document.getElementById(id),
   sound,
   skip: HELPERS_SOW ? ["sow"] : [],
-  // No seed gestures in the show, so the peace sign is free: it opens the guide there.
-  peaceGuide: HELPERS_SOW,
   onDone: () => {
     if (!show.SHOW) {
       try { localStorage.setItem(PRACTICED_KEY, "1"); } catch { /* blocked: it runs again next time */ }
-      toast("You're ready! Make a T with your hands any time to see the gestures again.", "good");
+      toast("You're ready! Hold up a peace sign any time to see the gestures again.", "good");
       return;
     }
-    if (show.playing()) toast(`You're ready! ${HELPERS_SOW ? "Hold up a peace sign" : "Make a T"} any time to see the gestures again. When you're done, rock on 🤘 to leave.`, "good");
+    if (show.playing()) toast(`You're ready! Hold up a peace sign any time to see the gestures again. When you're done, rock on 🤘 to leave.`, "good");
   },
 });
 // The hidden photobooth (booth.js): hold the pointer on 370 Jay St to open it.
@@ -612,7 +610,7 @@ function updateDwell(dt, c, hover) {
   const handReady = c.pose !== "fist" && c.pose !== "pinch" && c.pose !== "ok";
   const pointing = st && st.active === "point" && c.pose === "point";
   const hovering = dwellOn && st && c.hand && !c.fist && handReady && !st.active;
-  const usable = show.playing() && st && c.visible && c.hand && (pointing || hovering) && sinceDrag > DWELL_AFTER_DRAG && !viewMoving && !seedPicker.open;
+  const usable = show.playing() && st && c.visible && c.hand && (pointing || hovering) && sinceDrag > DWELL_AFTER_DRAG && !viewMoving && !seedPicker.open && !seedPoint.el;
   let target = usable ? hover : null;
   dwell.need = pointing ? POINT_TIME : DWELL_TIME;
   // Pointing is sticky: once a plant is being filled, it stays the target while the fingertip
@@ -747,12 +745,10 @@ function onGesture(type, data) {
     }
     return;
   }
-  if (type === "pointToFist") { if (infoPlant) hideInfo(); return; }
+  if (type === "pointToFist") { if (seedPicker.open) closeSeedPicker(); else if (infoPlant) hideInfo(); return; }
   if (type === "sow") practice.did("sow");
   if (type === "drag") practice.did("look");
   if (type === "sow") sowAt(data.x * W, data.y * H);
-  else if (type === "seedsOpen") { sound.play("seedsOpen"); openSeedPicker("gesture"); }
-  else if (type === "seedsDone") { if (!data.cancel) sound.play("seedsDone"); closeSeedPicker(!data.cancel); }
   else if (type === "chop") chop(data.x * W);
   else if (type === "pinch") pinch(data.x * W, data.y * H);
   else if (type === "dragEnd") releaseDrag();
@@ -974,13 +970,13 @@ window.addEventListener("keydown", (e) => {
   // Admin pause: Esc, or Space during play (Space on the opening screen skips the wait).
   if (e.key === "Escape" || (SHOW && e.key === " " && !e.repeat && (paused || show.playing()))) {
     e.preventDefault();
-    if (seedPicker.open) closeSeedPicker(false);
+    if (seedPicker.open) closeSeedPicker();
     else if (modal) closePanel();
     else setPaused(!paused);
     return;
   }
   if (modal) return;
-  if (/^[0-9]$/.test(e.key) && !paused && CROPS[(Number(e.key) + 9) % 10]) { chooseSeed(CROPS[(Number(e.key) + 9) % 10]); if (seedPicker.open) closeSeedPicker(false); e.preventDefault(); return; }
+  if (/^[0-9]$/.test(e.key) && !paused && CROPS[(Number(e.key) + 9) % 10]) { chooseSeed(CROPS[(Number(e.key) + 9) % 10]); if (seedPicker.open) closeSeedPicker(); e.preventDefault(); return; }
   if (e.key.toLowerCase() === "m" && !e.repeat && gestures) { setMirror(!mirrorOn); e.preventDefault(); return; }
   if (e.key.toLowerCase() === "d" && !e.repeat && gestures) { debugOn = !debugOn; e.preventDefault(); return; }
   // [ and ]: how far from the camera hands still count (show mode). ] lets hands count from
@@ -2351,6 +2347,7 @@ function frame(nowMs) {
   drawEdgePan();
   drawGhosts(dt);
   drawCursor(c, hover);
+  updateSeedPoint(dt, c);
   if (!booth.active()) updateDwell(dt, c, hover);
   updateBoothDwell(dt, c);
   updateInfoAway(dt, c, hover);
@@ -2375,7 +2372,6 @@ function frame(nowMs) {
   if (saveTimer <= 0) { saveTimer = 5; save(); }
   cloudTimer -= dt;
   if (cloudTimer <= 0) { cloudTimer = 15; flushCloud(); }
-  if (seedPicker.open) updateSeedPicker();
   if (infoPlant) {
     if (infoPlant.cut) hideInfo();
     else positionInfo();
@@ -2485,7 +2481,7 @@ function positionInfo() {
 // The picker opens with the mouse (the seed button) or by pointing one finger up. While
 // pointing, moving your hand left and right moves the highlight; drop the point to choose.
 
-const seedPicker = { open: false, by: null, index: 0 };
+const seedPicker = { open: false, by: null };
 
 function seedCardsHTML() {
   return CROPS.map((c, i) => {
@@ -2503,9 +2499,9 @@ $("seed-cards").addEventListener("click", (e) => {
   const b = e.target.closest(".seed-card");
   if (!b) return;
   chooseSeed(b.dataset.seed);
-  closeSeedPicker(false);
+  closeSeedPicker();
 });
-$("seed-chip").addEventListener("click", () => (seedPicker.open ? closeSeedPicker(false) : openSeedPicker("mouse")));
+$("seed-chip").addEventListener("click", () => (seedPicker.open ? closeSeedPicker() : openSeedPicker("mouse")));
 
 function chooseSeed(kind) {
   if (!CROPS.includes(kind)) return;
@@ -2517,26 +2513,54 @@ function chooseSeed(kind) {
 function openSeedPicker(by) {
   seedPicker.open = true;
   seedPicker.by = by;
-  seedPicker.index = Math.max(0, CROPS.indexOf(profile.selectedSeed));
   $("seed-picker").hidden = false;
   $("seed-picker").dataset.by = by;
   renderSeedPicker();
 }
 
-// Closing after pointing chooses the highlighted seed.
-function closeSeedPicker(choose) {
+function closeSeedPicker() {
   if (!seedPicker.open) return;
-  if (choose && seedPicker.by === "gesture") chooseSeed(CROPS[seedPicker.index]);
   seedPicker.open = false;
   $("seed-picker").hidden = true;
 }
 
-function updateSeedPicker() {
-  if (seedPicker.by !== "gesture" || !gestures || !gestures.state.seedPick) return;
-  // The middle 70% of the screen spans all the seeds, so small moves are enough.
-  const k = Math.max(0, Math.min(0.999, (gestures.state.seedPick.x - 0.15) / 0.7));
-  const i = Math.floor(k * CROPS.length);
-  if (i !== seedPicker.index) { seedPicker.index = i; renderSeedPicker(); }
+// Choosing a seed by pointing: rest your fingertip on the "Sowing" button and the seeds open;
+// rest it on a seed to choose it. What's pointed at fills up, as a plant's ring does. The seeds
+// close with a fist, or after a while without pointing.
+const SEED_POINT_TIME = 0.8;
+const SEED_AWAY = 6;
+const seedPoint = { el: null, t: 0, lost: 0, away: 0 };
+function seedTarget(x, y) {
+  const near = (el, pad) => { const r = el.getBoundingClientRect(); return x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad; };
+  if (!seedPicker.open) return near($("seed-chip"), 16) ? $("seed-chip") : null;
+  if (!near($("seed-cards"), 24)) return null;
+  // The nearest seed, so the gaps between them count too.
+  const off = (el) => { const r = el.getBoundingClientRect(); return Math.hypot(x - (r.left + r.right) / 2, y - (r.top + r.bottom) / 2); };
+  return [...$("seed-cards").children].reduce((a, b) => (off(b) < off(a) ? b : a));
+}
+function updateSeedPoint(dt, c) {
+  if (HELPERS_SOW || !gestures) return;
+  const pointing = show.playing() && gestures.state.active === "point" && c.visible && c.pose === "point";
+  let el = pointing ? seedTarget(c.x * W, c.y * H) : null;
+  if (seedPicker.open && seedPicker.by === "gesture") {
+    seedPoint.away = pointing ? 0 : seedPoint.away + dt;
+    if (seedPoint.away > SEED_AWAY) closeSeedPicker();
+  }
+  // A moment of lost tracking doesn't start it over.
+  if (!el && seedPoint.el && (seedPoint.lost += dt) < 0.35) el = seedPoint.el;
+  else seedPoint.lost = 0;
+  if (el !== seedPoint.el) {
+    if (seedPoint.el) { seedPoint.el.dataset.active = "false"; seedPoint.el.style.removeProperty("--fill"); }
+    seedPoint.el = el;
+    seedPoint.t = 0;
+    if (el) el.dataset.active = "true";
+  }
+  if (!el || seedPoint.lost > 0 || seedPoint.t >= SEED_POINT_TIME) return;
+  seedPoint.t += dt;
+  el.style.setProperty("--fill", `${Math.min(100, (seedPoint.t / SEED_POINT_TIME) * 100)}%`);
+  if (seedPoint.t < SEED_POINT_TIME) return;
+  if (el === $("seed-chip")) { sound.play("seedsOpen"); hideInfo(); seedPoint.away = 0; openSeedPicker("gesture"); }
+  else { sound.play("seedsDone"); chooseSeed(el.dataset.seed); closeSeedPicker(); }
 }
 
 function renderSeedPicker() {
@@ -2545,7 +2569,6 @@ function renderSeedPicker() {
     b.querySelector(".seed-card-count").textContent = `×${profile.seeds[c]}`;
     b.dataset.empty = profile.seeds[c] ? "false" : "true";
     b.dataset.chosen = String(c === profile.selectedSeed);
-    b.dataset.active = String(seedPicker.by === "gesture" && Number(b.dataset.index) === seedPicker.index);
   }
 }
 
@@ -2810,7 +2833,7 @@ $("start-camera").addEventListener("click", async () => {
   gestures = createGestures({
     // In the show, only the hands of whoever gave two thumbs up are tracked (see gestures.js).
     lockHands: SHOW,
-    // The show: no sowing by gesture (OK sign, peace sign); the helpers plant instead.
+    // The show: no sowing by gesture (OK sign); the helpers plant instead.
     seedGestures: !HELPERS_SOW,
     video: $("video"),
     view: () => ({ w: W, h: H }),
