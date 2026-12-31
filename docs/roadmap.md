@@ -20,6 +20,8 @@
 - Gesture pictures: put a Gemini key in `tools/.gemini-key`, run `node tools/gemini-art.mjs hands`, review on the card (G); rerun single ones (`hands sun rain`) until they're right
 
 ## Next
+- Everyday game: your gardener kept between visits, a plant book, lasting garden titles; then neighbors, then look-only ITP visits for people with access
+- The Meadow follows real life: time of day and season from the player's clock; later plants from their region (they pick it, no location tracking)
 - Show the gardeners gallery on the opening screen between visits (recent portraits + titles)
 - Gallery moderation: hide a visit without deleting it
 - Plant discovery: a "what plant are you?" wheel each new visitor spins at the start (new species and families shipped in 1.4.0)

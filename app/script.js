@@ -12,21 +12,31 @@ import { createHelpers, FACES, ROSTER } from "./helpers.js";
 import { createSound } from "./sound.js";
 import { createPractice } from "./practice.js";
 import { createBooth } from "./booth.js";
+import { drawMeadowEdges } from "./meadow-edges.js";
 
 // Sound: garden ambience, birds, music and gesture sounds. Browsers allow sound only after a
 // click or key press, so it starts on the first one. V mutes.
 const sound = createSound();
-// Each visit starts with a practice round of the gestures (see practice.js).
+// Each show visit starts with a practice round of the gestures (see practice.js). In the everyday
+// game it runs the first time someone starts the camera, and again from "Practice again".
 // The show leaves sowing to the helpers (showConfig.helpersSow), so it has no sow step.
 const HELPERS_SOW = show.SHOW && window.showConfig?.helpersSow !== false;
 if (HELPERS_SOW) document.body.dataset.helpersSow = "true";
+const PRACTICED_KEY = "human-nature-practiced";
 const practice = createPractice({
   $: (id) => document.getElementById(id),
   sound,
   skip: HELPERS_SOW ? ["sow"] : [],
   // No seed gestures in the show, so the peace sign is free: it opens the guide there.
   peaceGuide: HELPERS_SOW,
-  onDone: () => { if (show.playing()) toast(`You're ready! ${HELPERS_SOW ? "Hold up a peace sign" : "Make a T"} any time to see the gestures again. When you're done, rock on 🤘 to leave.`, "good"); },
+  onDone: () => {
+    if (!show.SHOW) {
+      try { localStorage.setItem(PRACTICED_KEY, "1"); } catch { /* blocked: it runs again next time */ }
+      toast("You're ready! Make a T with your hands any time to see the gestures again.", "good");
+      return;
+    }
+    if (show.playing()) toast(`You're ready! ${HELPERS_SOW ? "Hold up a peace sign" : "Make a T"} any time to see the gestures again. When you're done, rock on 🤘 to leave.`, "good");
+  },
 });
 // The hidden photobooth (booth.js): hold the pointer on 370 Jay St to open it.
 const booth = createBooth({
@@ -759,8 +769,8 @@ function onGesture(type, data) {
   }
 }
 
-// Both ends go a little further, so 370 Jay (past the left fence) and the street (past the
-// right one) come into view.
+// Both ends go a little further, so what's past the fences comes into view (370 Jay and the
+// street in the ITP garden, the cottage and pond in the Meadow).
 const clampCam = (x) => Math.max(0.4, Math.min(WORLD - 0.2, x));
 
 // Letting go of a fist drag: the hand no longer steers. The view carries on at the speed the
@@ -1118,8 +1128,8 @@ function drawGround() {
     ctx.lineTo(W, y);
     ctx.stroke();
   }
-  drawJayStreet();
-  drawStreet();
+  if (SHOW) { drawJayStreet(); drawStreet(); }
+  else if (loc.id === "meadow") drawMeadowEdges({ ctx, project, env, W, H });
   drawBeds();
   for (const h of helpers.outside()) helpers.draw(h);
   drawFence();
@@ -2199,9 +2209,9 @@ let naturalSunIn = 45 + Math.random() * 30;
 let naturalSunFor = 0;
 function updateSkyLuck(dt, praying, playerSun) {
   if (praying && !wasPraying) {
-    // At the show every prayer is answered (rainAlways in show-config.js); the classic game
-    // keeps the luck, which gets better each time a prayer goes unanswered.
-    const always = SHOW && window.showConfig?.rainAlways !== false;
+    // Every prayer is answered (rainAlways in show-config.js). With it off there's luck, which
+    // gets better each time a prayer goes unanswered.
+    const always = window.showConfig?.rainAlways !== false;
     const chance = always ? 1 : Math.min(1, RAIN_CHANCE + missedPrayers * RAIN_CHANCE_STEP);
     prayerAnswered = Math.random() < chance;
     tally.prayers++;
@@ -2304,7 +2314,7 @@ function frame(nowMs) {
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   creatures.update(dt);
-  helpers.update(dt);
+  if (SHOW) helpers.update(dt);   // the classmates only come by in the ITP garden
   drawSky();
   creatures.draw("sky");
   const dryness = drawGround();
@@ -2844,7 +2854,11 @@ $("start-camera").addEventListener("click", async () => {
       },
     });
     await gestures.start();
-    if (!SHOW) sunHint();
+    if (!SHOW) {
+      let practiced = false;
+      try { practiced = !!localStorage.getItem(PRACTICED_KEY); } catch { /* blocked */ }
+      if (practiced) sunHint(); else practice.start();
+    }
   } catch (err) {
     console.error(err);
     $("camera").hidden = true;
@@ -2923,7 +2937,7 @@ function showPage(n) {
   for (const el of document.querySelectorAll(".controls-page")) el.hidden = Number(el.dataset.page) !== n;
   for (const b of document.querySelectorAll(".controls-tabs button")) b.setAttribute("aria-current", String(Number(b.dataset.page) === n));
   clearTimeout(pageTimer);
-  if (n === 1) pageTimer = setTimeout(() => { if (!$("controls").hidden) { sound.play("select"); showPage(2); } }, GESTURES_FOR * 1000);
+  if (n === 1 && SHOW) pageTimer = setTimeout(() => { if (!$("controls").hidden) { sound.play("select"); showPage(2); } }, GESTURES_FOR * 1000);
   if (n === 2) renderHelpersPage();
 }
 for (const b of document.querySelectorAll(".controls-tabs button")) b.addEventListener("click", () => { showPage(Number(b.dataset.page)); closeControlsIn(CONTROLS_FOR); });
@@ -3081,6 +3095,13 @@ $("guide-toggle").addEventListener("click", () => {
   const open = g.dataset.open !== "true";
   g.dataset.open = String(open);
   $("guide-toggle").setAttribute("aria-expanded", String(open));
+});
+
+$("practice-again").addEventListener("click", () => {
+  if (!gestures?.state.ready || practice.active()) return;
+  $("guide-toggle").click();
+  hideInfo();
+  practice.start();
 });
 
 $("info-close").addEventListener("click", hideInfo);

@@ -2,7 +2,7 @@
 
 **Tend a digital garden with your body, and learn about the plants you grow.**
 
-Human Nature began as Assignment 8 for *Shared Minds* (NYU ITP, Fall 2026). Make an O with your arms for sun, show the backs of your hands for rain, shake an OK sign to sow seeds, pinch a plant to learn what it is, and karate chop to cut weeds. It is being developed further for the ITP Winter Show 2026.
+Human Nature began as Assignment 8 for *Shared Minds* (NYU ITP, Fall 2026). Raise both hands for sun, put your palms together for rain, hold up an OK sign to sow seeds, point at a plant to learn what it is, and karate chop to cut weeds. It was shown at the ITP Winter Show 2026.
 
 ## Folders
 
@@ -22,7 +22,7 @@ npx serve .          # or: python3 -m http.server
 # open http://localhost:3000/app/
 ```
 
-There's no camera? Choose **Use the keyboard**. Hold `O` for sun, `R` for rain, `S` throws seeds at the mouse, click a plant to select or pick it, `C` cuts it, `1`–`7` choose a seed, drag to look around, `Esc` pauses, `M` shows the webcam in the corner.
+There's no camera? Choose **Use the keyboard**. Hold `O` for sun, `R` for rain, `S` throws seeds at the mouse, click a plant to select or pick it, `C` cuts it, `1`–`0` choose a seed, drag to look around, `Esc` pauses, `M` shows the webcam in the corner.
 
 ## Stack
 

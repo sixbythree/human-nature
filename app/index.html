@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Human Nature: tend a field of plants with your body. Make an O for the sun, pray for rain, hold up an OK sign to sow seeds and chop down weeds.">
-  <title>Human Nature — Shared Minds</title>
+  <meta name="description" content="Human Nature: tend a field of plants with your body. Raise your hands for the sun, pray for rain, hold up an OK sign to sow seeds, and learn about real plants.">
+  <title>Human Nature</title>
   <script>if (/^\/human-nature\/?$/.test(location.pathname)) document.write('<base href="/human-nature/">');</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -120,7 +120,7 @@
   <!-- The gestures card: make a time-out T with your hands, or in the show a peace sign (or press G). It pauses the garden. -->
   <section id="controls" class="controls" hidden aria-labelledby="controls-title">
     <h2 id="controls-title">How to grow the garden</h2>
-    <nav class="controls-tabs" aria-label="Pages">
+    <nav class="controls-tabs show-only" aria-label="Pages">
       <button type="button" data-page="1">Gestures</button>
       <button type="button" data-page="2">The helpers</button>
     </nav>
@@ -144,7 +144,7 @@
     <div class="controls-bottom">
     <ul class="controls-foot">
       <li><canvas data-anim="fist"></canvas><span><strong>Fist</strong>back to the garden</span></li>
-      <li><canvas data-anim="rock"></canvas><span><strong>To leave</strong>rock on 🤘 and hold it</span></li>
+      <li class="show-only"><canvas data-anim="rock"></canvas><span><strong>To leave</strong>rock on 🤘 and hold it</span></li>
     </ul>
     <div id="controls-contact" class="controls-contact" hidden><div id="controls-qr"></div><span>Scan to see every gardener and their garden</span></div>
     </div>
@@ -174,6 +174,8 @@
       <li><strong>Look</strong> Close one fist and pull <kbd>drag</kbd></li>
       <li><strong>Name / pick</strong> Point at a plant and hold, or pinch it (thumb and index touching, other fingers folded) to see what it is and pick ripe fruit; pinch empty ground or move away to close <kbd>click</kbd></li>
       <li><strong>Choose seeds</strong> Make a peace sign, move left or right, then drop it <kbd>1–0</kbd></li>
+      <li><strong>See them all</strong> Make a T with your hands <kbd>G</kbd></li>
+      <li class="camera-only"><button id="practice-again" class="ghost" type="button">Practice again</button></li>
     </ul>
   </section>
 
@@ -276,7 +278,7 @@
     <h3 id="practice-title"></h3>
     <p id="practice-how"></p>
     <div id="practice-dots" class="practice-dots"></div>
-    <button id="practice-skip" class="practice-skip" type="button" data-dwell data-dwell-time="2">Skip practice <span class="fine">wave twice, or hover here</span></button>
+    <button id="practice-skip" class="practice-skip" type="button" data-dwell data-dwell-time="2">Skip practice <span class="fine">wave twice, or <span class="show-only">hover</span><span class="solo-only">click</span> here</span></button>
   </aside>
   <div id="thumbs-meter" class="thumbs-meter" hidden><canvas id="thumbs-pic" width="200" height="140"></canvas><div><span id="thumbs-text">Keep your thumbs up…</span><i><b id="thumbs-fill"></b></i></div></div>
   <!-- Visit recording (K): a small dot, bottom left. Grey when armed, red while recording. -->
@@ -338,15 +340,15 @@
   <section id="intro" class="overlay" aria-labelledby="intro-title">
     <div class="panel">
       <h1 id="intro-title">Human Nature</h1>
-      <p>A field is waiting for you. Your body brings the weather.</p>
+      <p>A garden of your own, tended with your body. Take your time: nothing grows or dries while you're away.</p>
       <ul class="intro-list">
-        <li><span>Make an <strong>O</strong> with your arms over your head</span> and the sun comes out. The plants lean toward you and grow. Let go and they rest.</li>
-        <li><span>Show the <strong>backs of your hands</strong></span> and it rains. Without rain the field dries out.</li>
-        <li><span>Hold up an <strong>OK sign</strong></span> and seeds fall from your fingers onto the field below. <span><strong>Pinch</strong></span> a weed or a plant that grew up without fruit to select it, then <span><strong>karate chop</strong></span> to cut it down.</li>
-        <li><span>Close your <strong>fist</strong> and pull</span> to look around. Hover your open hand on a plant, or <strong>pinch</strong> it (other fingers folded), to learn what it is; pinch again to close the card.</li>
-        <li><span><strong>Pinch a ripe plant</strong></span> to pick its fruit and get seeds back. <span>Point one finger up</span> to choose which seed you sow.</li>
+        <li><strong>Sun:</strong> raise both hands up high.</li>
+        <li><strong>Rain:</strong> put your palms together.</li>
+        <li><strong>Sow:</strong> hold up an OK sign and seeds fall from your fingers.</li>
+        <li><strong>Pick and learn:</strong> point at a plant and hold still to see what it is, and to pick it when it's ripe.</li>
+        <li><strong>Look around:</strong> make one fist and pull.</li>
       </ul>
-      <p>Sell your fruit at the market and save up for new farms with new views.</p>
+      <p>You'll try each one in a short practice round. Sell what you pick at the market to open new places to grow.</p>
       <p class="signin-row">
         <button id="intro-signin" class="secondary" type="button">Sign in with Google to save your farm</button>
         <span id="intro-signed-in" class="fine" hidden></span>
@@ -356,7 +358,7 @@
         <button id="start-camera" type="button">Start the camera</button>
         <button id="start-keys" class="secondary" type="button">Use the keyboard</button>
       </div>
-      <p class="fine keys-hint"><kbd>Esc</kbd> pauses. <kbd>M</kbd> shows you in the corner for recording. Keyboard: hold <kbd>O</kbd> for sun, <kbd>R</kbd> for rain, <kbd>S</kbd> throws seeds where the mouse is, click a plant to select it (and pick it when it's ripe), <kbd>C</kbd> cuts it, <kbd>1</kbd>–<kbd>7</kbd> choose a seed, drag to look around.</p>
+      <p class="fine keys-hint"><kbd>Esc</kbd> pauses. <kbd>M</kbd> shows you in the corner. Keyboard: hold <kbd>O</kbd> for sun, <kbd>R</kbd> for rain, <kbd>S</kbd> throws seeds where the mouse is, click a plant to select it (and pick it when it's ripe), <kbd>C</kbd> cuts it, <kbd>1</kbd>–<kbd>0</kbd> choose a seed, drag to look around.</p>
     </div>
   </section>
 </body>

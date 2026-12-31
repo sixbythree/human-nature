@@ -46,6 +46,6 @@ window.showConfig = Object.freeze({
   // with the two thumbs up and stops when the visitor leaves, or after recordMax seconds.
   recordVisits: true,
   recordMax: 90,
-  // Praying hands always bring rain (false: the classic game's chance, which can say no).
+  // Praying hands always bring rain (false: a chance that can say no). Also used by the everyday game.
   rainAlways: true,
 });

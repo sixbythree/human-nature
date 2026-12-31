@@ -4,11 +4,11 @@ service cloud.firestore {
   match /databases/{database}/documents {
     // One visit per visitor. Anyone can read them: each person's page opens their own, and the
     // gardeners gallery lists them all (portrait, garden title, first name; never an email).
-    // Only the show computer (signed in anonymously) creates them, and once made they can't be
+    // Only the gallery admin (the show computer, signed in) creates them, and once made they can't be
     // changed except to add the painted portrait later. Delete one in the Firebase console.
     match /visits/{id} {
       allow read: if true;
-      allow create: if request.auth != null
+      allow create: if request.auth != null && request.auth.uid == "G8n9eKrjXRZjhY0RZvbSB7klxji2"
         && request.resource.data.keys().hasOnly(["createdAt", "day", "portrait", "thumb", "fruit", "seeds", "sowed", "cut", "title", "titleWhy", "name", "acts"]);
       allow update: if request.auth != null
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["portraitPainted", "thumbPainted"]);

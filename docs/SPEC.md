@@ -21,9 +21,9 @@ opening (window view from ITP's 4th floor behind the face-following mirror; "Giv
 - Photobooth (`booth.js`): full-screen mirrored camera, 4-photo strip (440×330 each, cream strip with "ITP digi-garden photobooth" footer, JPEG) saved to `booth/{visitId}` (one per visit, latest wins) and shown on `take.html`.
 - Visit recording (`recorder.js`): `K` arms tab capture; each visit saved to Downloads as video (≤ `recordMax` s).
 - Goodbye screen: portrait, garden title and "Scan me!" QR only; returns to the opening `goodbyeIdle` s after it appears.
-- Firestore collections: `visits` (public read; show creates), `gardens/itp` (the collective garden), `booth` (strips; public read, anonymous write of a JPEG data URL under 1 MB), `signups` (create-only for anyone, validated; read/delete only the gallery admin).
+- Firestore collections: `visits` (public read; only the gallery admin creates), `gardens/itp` (the collective garden), `booth` (strips; public read, anonymous write of a JPEG data URL under 1 MB), `signups` (create-only for anyone, validated; read/delete only the gallery admin).
 - Firebase project `human-nature-garden` (Firestore nam5, Anonymous auth; `firebase.json`/`.firebaserc` in the repo; `firebase deploy --only firestore:rules,auth`).
-- `visits/{12-char id}`: createdAt, day, portrait (JPEG data URL), thumb (480 px), portraitPainted + thumbPainted (added later), fruit, seeds, sowed, cut, title, titleWhy, name (first name, optional), acts. Public read and list (gallery); create/update by anonymous auth with a field whitelist; no email stored.
+- `visits/{12-char id}`: createdAt, day, portrait (JPEG data URL), thumb (480 px), portraitPainted + thumbPainted (added later), fruit, seeds, sowed, cut, title, titleWhy, name (first name, optional), acts. Public read and list (gallery); create by the gallery admin only; the painted-portrait update by anonymous auth, with a field whitelist; no email stored.
 - `gardens/itp`: `{ data: JSON profile, savedAt }`, written every 30 s.
 - Local: `human-nature-keep` (keep-form list for the CSV), `human-nature-hand-min-size`, `human-nature-height-ref`, `human-nature-best` (today's top harvest, for the Top Harvester title), `human-nature-show-garden-v1` (show), `human-nature-profile-v2` (normal), `human-nature-gemini-key`.
 
@@ -37,5 +37,6 @@ iNaturalist + Wikipedia (snapshot at build time), Gemini image API (`gemini-2.5-
 - **Helpers** (`app/helpers.js`): 18 named ITP characters (`app/characters/*.svg`, vectors only), at most 3 at a time including the visitor's character (4 for the slide; picnic groups extra); tasks wander / shoo / pick / weed / water / sign / plant (show: keep the field to ~46 plants) / slide / picnic.
 - **Creatures** (`app/creatures.js`): birds, bees, ladybugs, butterflies, squirrel, ants; pests (caterpillars etc.) eat plants.
 - **Weather**: rain prayers succeed ~65% (+20% per miss); natural sun for 10–20 s every 40–80 s.
-- **Scenery** (1.6.0): left of the field, 370 Jay St (`JAY_X`) with lobby doors helpers enter and leave by; right of the field, a two-way street with traffic (`drawStreet`, `stepCars`); show mode uses a Brooklyn skyline (`scenery.js` `brooklyn()`).
+- **The Meadow's edges** (everyday game, `app/meadow-edges.js`): a cottage and path past the left fence, a duck pond past the right, wildflowers. No helpers, 370 Jay St or street outside `?itp`.
+- **Scenery** (1.6.0, `?itp` only): left of the field, 370 Jay St (`JAY_X`) with lobby doors helpers enter and leave by; right of the field, a two-way street with traffic (`drawStreet`, `stepCars`); show mode uses a Brooklyn skyline (`scenery.js` `brooklyn()`).
 - **Saving**: browser localStorage as before; with `tools/serve.mjs`, also `GET/POST /api/garden?mode=show|classic` → `saves/garden-<mode>.json` (gitignored), hourly backups in `saves/backups/`.

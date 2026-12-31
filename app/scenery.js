@@ -150,7 +150,7 @@ function brooklyn(ctx, env) {
 }
 
 function meadow(ctx, env) {
-  // The Winter Show's garden is in Brooklyn; the classic game keeps its hills.
+  // The Winter Show's garden is in Brooklyn; the everyday game has hills.
   if (document.body.dataset.show === "true") return brooklyn(ctx, env);
   const { W, H, hy, camX, rain } = env;
   ridge(ctx, W, hy, H, camX * 0.2, 0.035, 5, 13, 0, mix("#a7b8a2", "#6f7d72", rain * 0.5));

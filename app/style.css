@@ -1977,3 +1977,23 @@ body[data-helpers-sow="true"] .sow-only { display: none !important; }
 .show-goodbye .goodbye-link-state { font-size: clamp(3.4rem, 8vh, 5.4rem); }
 .show-goodbye .actions { margin-top: 0.8rem; }
 .show-goodbye #next-button { padding: 0.4rem 0.9rem; font-size: 0.85rem; opacity: 0.55; }
+
+/* Parts of the page that belong only to the Winter Show, or only to the everyday game. */
+body:not([data-show="true"]) .show-only,
+body[data-show="true"] .solo-only,
+body:not([data-mode="camera"]) .camera-only { display: none !important; }
+/* The intro's buttons start the sound, so the badge would only cover the title. */
+body[data-mode="intro"] .sound-badge { display: none; }
+.practice-skip .fine { color: inherit; }
+/* The everyday game is mostly played on laptops: the guide card fits a short screen. */
+body:not([data-show="true"]) .controls { max-height: calc(100vh - 1.5rem); overflow-y: auto; }
+body:not([data-show="true"]) .controls-bottom .controls-foot li { flex-direction: row; justify-content: center; text-align: left; }
+@media (max-height: 820px) {
+  body:not([data-show="true"]) .controls { padding-top: 0.8rem; padding-bottom: 0.9rem; }
+  body:not([data-show="true"]) .controls h2 { margin-bottom: 0.5rem; font-size: 2rem; }
+  body:not([data-show="true"]) .controls-grid { gap: 0.6rem; }
+  body:not([data-show="true"]) .controls-grid li { padding: 0.5rem 0.6rem; }
+  body:not([data-show="true"]) .controls-grid canvas { max-width: 8.5rem; }
+  body:not([data-show="true"]) .controls-bottom { margin-top: 0.6rem; }
+  body:not([data-show="true"]) .controls-foot canvas { width: 3.8rem; }
+}
