@@ -1166,10 +1166,24 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     else state.label = "Step into view";
   }
 
+  // Give the camera up (the player chose the keyboard): switch it off and stop reading.
+  let stopped = false;
+  let models = [];
+  function stop() {
+    stopped = true;
+    state.ready = false;
+    for (const m of models) m.detectStop?.();
+    for (const track of video.srcObject?.getTracks?.() || []) track.stop();
+    video.srcObject = null;
+  }
+  const check = () => { if (stopped) throw new Error("camera given up"); };
+
   async function start() {
     onStatus("Asking for the camera…");
     // A sharper picture gives more pixels per hand when the player stands back, so fingers read better.
     const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio: false });
+    if (stopped) for (const track of stream.getTracks()) track.stop();
+    check();
     video.srcObject = stream;
     await video.play();
     vw = video.videoWidth || 640;
@@ -1181,6 +1195,7 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     video.height = vh;
     onStatus("Loading ml5…");
     await loadScript(ML5_SRC);
+    check();
     // Without p5, ml5 returns a promise for each model.
     onStatus("Loading the body model…");
     // Thunder is the more accurate MoveNet. Add ?fast to the address on a slow computer.
@@ -1188,12 +1203,15 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     const fast = new URLSearchParams(location.search).has("fast");
     const bodyPose = await ml5.bodyPose("MoveNet", { modelType: fast ? "SINGLEPOSE_LIGHTNING" : "SINGLEPOSE_THUNDER", enableSmoothing: false });
     if (bodyPose.ready) await bodyPose.ready;
+    check();
     onStatus("Loading the hand model…");
     // Up to four hands, so in a crowd the gardener's two aren't crowded out by bystanders'.
     // Up to four hands, so the player's two aren't crowded out by people behind (who are then
     // dropped by distance).
     const handPose = await ml5.handPose({ maxHands: lockHands ? 4 : 2, modelType: "full", flipped: false });
     if (handPose.ready) await handPose.ready;
+    check();
+    models = [bodyPose, handPose];
     bodyPose.detectStart(video, gotBody);
     handPose.detectStart(video, gotHands);
     state.ready = true;
@@ -1206,7 +1224,7 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
   function freeAll() { lockFree = true; }
   // Live tuning of how far away a hand can be: returns the new limit.
   function nearer(step) { TUNING.handMinSize = Math.max(0.01, Math.min(0.3, TUNING.handMinSize + step)); return TUNING.handMinSize; }
-  return { state, start, update, unlock, free: freeAll, locked: () => !!lock, size: () => ({ vw, vh }), nearer, handMinSize: () => TUNING.handMinSize,
+  return { state, start, stop, update, unlock, free: freeAll, locked: () => !!lock, size: () => ({ vw, vh }), nearer, handMinSize: () => TUNING.handMinSize,
     // Height: set the reference shoulder line (the current person's, by default), and read it.
     setHeightRef(v = state.shoulderV) { if (v != null) TUNING.heightRef = v; return TUNING.heightRef; },
     height: () => ({ ref: TUNING.heightRef, shoulders: state.shoulderV, shift: heightShift() }) };

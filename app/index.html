@@ -337,28 +337,64 @@
     </div>
   </section>
 
-  <section id="intro" class="overlay" aria-labelledby="intro-title">
-    <div class="panel">
-      <h1 id="intro-title">Human Nature</h1>
-      <p>A garden of your own, tended with your body. Take your time: nothing grows or dries while you're away.</p>
-      <ul class="intro-list">
-        <li><strong>Sun:</strong> raise both hands up high.</li>
-        <li><strong>Rain:</strong> put your palms together.</li>
-        <li><strong>Sow:</strong> hold up an OK sign and seeds fall from your fingers.</li>
-        <li><strong>Pick and learn:</strong> point at a plant and hold still to see what it is, and to pick it when it's ripe.</li>
-        <li><strong>Look around:</strong> make one fist and pull.</li>
-      </ul>
-      <p>You'll try each one in a short practice round. Sell what you pick at the market to open new places to grow.</p>
-      <p class="signin-row">
-        <button id="intro-signin" class="secondary" type="button">Sign in with Google to save your farm</button>
-        <span id="intro-signed-in" class="fine" hidden></span>
-      </p>
-      <p class="fine">Stand back so the camera sees you from the waist up. Video stays on your computer.</p>
-      <div class="actions">
-        <button id="start-camera" type="button">Start the camera</button>
-        <button id="start-keys" class="secondary" type="button">Use the keyboard</button>
+  <!-- The everyday game's opening: inside the cottage, looking out of its window at your own
+       garden (the live field, behind). Two thumbs up, or the keyboard, and you step outside. -->
+  <section id="intro" class="intro" data-step="choose" aria-labelledby="intro-title">
+    <svg class="intro-room" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" stroke="#26301f" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M-900 -900 H2500 V1800 H-900 Z M330 110 V650 H1270 V110 Z" fill="#f3e6c8" fill-rule="evenodd" stroke="none"/>
+      <g class="intro-leaf intro-leaf-l"><rect x="330" y="110" width="470" height="540" fill="rgba(255,255,255,0.07)"/><path d="M330 110 h470 v540 h-470 z M352 132 v496 h426 v-496 z" fill="#c99a66" fill-rule="evenodd"/><path d="M390 330 l90 -120 M430 350 l60 -80" stroke="rgba(255,255,255,0.4)" stroke-width="7"/></g><g class="intro-leaf intro-leaf-r"><rect x="800" y="110" width="470" height="540" fill="rgba(255,255,255,0.07)"/><path d="M800 110 h470 v540 h-470 z M822 132 v496 h426 v-496 z" fill="#c99a66" fill-rule="evenodd"/><path d="M860 330 l90 -120 M900 350 l60 -80" stroke="rgba(255,255,255,0.4)" stroke-width="7"/></g>
+      <path d="M302 82 H1298 V678 H302 Z M330 110 V650 H1270 V110 Z" fill="#b07d4b" fill-rule="evenodd"/>
+      <path d="M-900 700 H2500 V1800 H-900 Z" fill="#dcc59c"/><g stroke-width="2" opacity="0.35"><path d="M-20 716 V900"/><path d="M84 716 V900"/><path d="M188 716 V900"/><path d="M292 716 V900"/><path d="M396 716 V900"/><path d="M500 716 V900"/><path d="M604 716 V900"/><path d="M708 716 V900"/><path d="M812 716 V900"/><path d="M916 716 V900"/><path d="M1020 716 V900"/><path d="M1124 716 V900"/><path d="M1228 716 V900"/><path d="M1332 716 V900"/><path d="M1436 716 V900"/><path d="M1540 716 V900"/></g><path d="M-900 700 H2500 V716 H-900 Z" fill="#c99a66"/>
+      <path d="M210 84 H1390" stroke-width="16"/><path d="M210 84 H1390" stroke="#c99a66" stroke-width="9"/><circle cx="206" cy="84" r="13" fill="#c99a66"/><circle cx="1394" cy="84" r="13" fill="#c99a66"/>
+      <g><path d="M262 92 H470 Q452 250 372 372 Q340 420 322 430 L330 690 Q292 706 250 692 Z" fill="#e98b6d"/><path d="M308 96 Q318 260 296 420 M356 96 Q356 250 316 400 M412 96 Q396 240 336 384" fill="none" stroke-width="3" opacity="0.45"/><path d="M252 414 Q290 446 344 414 L346 438 Q296 468 252 440 Z" fill="#f2c84b"/></g><g transform="translate(1600 0) scale(-1 1)"><path d="M262 92 H470 Q452 250 372 372 Q340 420 322 430 L330 690 Q292 706 250 692 Z" fill="#e98b6d"/><path d="M308 96 Q318 260 296 420 M356 96 Q356 250 316 400 M412 96 Q396 240 336 384" fill="none" stroke-width="3" opacity="0.45"/><path d="M252 414 Q290 446 344 414 L346 438 Q296 468 252 440 Z" fill="#f2c84b"/></g>
+      <rect x="262" y="654" width="1076" height="36" rx="6" fill="#c99a66"/>
+      <g transform="translate(388 574) rotate(-5)"><rect width="58" height="84" rx="4" fill="#f2c84b"/><rect x="8" y="24" width="42" height="42" rx="3" fill="#fdfcf6"/><circle cx="29" cy="47" r="12" fill="#e0503a"/><path d="M29 35 q6 -8 14 -7" fill="none"/><path d="M0 14 h58"/></g><g transform="translate(452 569) rotate(3)"><rect width="58" height="84" rx="4" fill="#8fc1e3"/><rect x="8" y="24" width="42" height="42" rx="3" fill="#fdfcf6"/><circle cx="29" cy="47" r="12" fill="#e57f25"/><path d="M29 35 q6 -8 14 -7" fill="none"/><path d="M0 14 h58"/></g><g transform="translate(516 576) rotate(-3)"><rect width="58" height="84" rx="4" fill="#e8a0b8"/><rect x="8" y="24" width="42" height="42" rx="3" fill="#fdfcf6"/><circle cx="29" cy="47" r="12" fill="#4f63b0"/><path d="M29 35 q6 -8 14 -7" fill="none"/><path d="M0 14 h58"/></g>
+      <g><path d="M1010 600 h64 l-9 54 h-46 z" fill="#c8693f"/><rect x="1004" y="588" width="76" height="16" rx="3" fill="#d97b4e"/><path d="M1042 588 q-2 -26 2 -48" fill="none"/><path d="M1044 544 q-34 2 -38 -26 q32 -4 38 26 q2 -34 40 -34 q-2 32 -40 34" fill="#6bb36b"/></g>
+      <g><path d="M1112 582 h92 l8 72 h-108 z" fill="#5b8fd9"/><path d="M1206 598 q46 -4 38 24 q-6 20 -34 18" fill="none" stroke-width="13"/><path d="M1206 598 q46 -4 38 24 q-6 20 -34 18" fill="none" stroke="#5b8fd9" stroke-width="6"/><path d="M1110 640 L1082 590 L1092 584 L1114 612 Z" fill="#5b8fd9"/><path d="M1070 596 L1098 576 L1092 566 L1062 586 Z" fill="#4a78b8"/><path d="M1120 582 q38 -26 76 0" fill="none"/></g>
+      <path d="M660 90 V136 M940 90 V136" stroke-width="5"/>
+      <rect x="596" y="130" width="408" height="112" rx="14" fill="#fbf3dc"/>
+      <text x="798" y="209" text-anchor="middle" font-family="Caveat, cursive" font-weight="700" font-size="72" fill="#26301f" stroke="none">Human Nature</text>
+    </svg>
+    <h1 id="intro-title" class="sr-only">Human Nature</h1>
+    <p id="intro-welcome" class="intro-welcome">A garden of your own, tended with your body.</p>
+    <p class="intro-account">
+      <button id="intro-signin" class="ghost" type="button">Sign in to save your garden</button>
+      <span id="intro-signed-in" hidden></span>
+    </p>
+    <div class="intro-cta">
+      <p id="intro-error" class="intro-error" role="alert" hidden></p>
+      <div class="intro-step" data-for="choose">
+        <div class="intro-choices">
+          <button id="start-camera" type="button"><strong>Start the camera</strong><span>Play with your body</span></button>
+          <button id="start-keys" type="button"><strong>Use the keyboard</strong><span>No camera needed</span></button>
+        </div>
+        <p class="intro-note">With the camera, stand back so it sees you from the waist up. Your video never leaves your computer.</p>
       </div>
-      <p class="fine keys-hint"><kbd>Esc</kbd> pauses. <kbd>M</kbd> shows you in the corner. Keyboard: hold <kbd>O</kbd> for sun, <kbd>R</kbd> for rain, <kbd>S</kbd> throws seeds where the mouse is, click a plant to select it (and pick it when it's ripe), <kbd>C</kbd> cuts it, <kbd>1</kbd>–<kbd>0</kbd> choose a seed, drag to look around.</p>
+      <div class="intro-step" data-for="waking">
+        <p class="intro-big" aria-live="polite">Waking up the garden…</p>
+        <p id="intro-status" class="intro-note"></p>
+        <button class="ghost" type="button" data-use-keys>Use the keyboard instead</button>
+      </div>
+      <div class="intro-step" data-for="ready">
+        <p id="intro-thumbs" class="intro-thumbs"><canvas id="intro-thumbs-pic" width="200" height="140" aria-hidden="true"></canvas><span>Two thumbs up to step outside</span></p>
+        <div class="intro-choices intro-small">
+          <button id="intro-go" class="ghost" type="button">Or click to step outside</button>
+          <button class="ghost" type="button" data-use-keys>Use the keyboard instead</button>
+        </div>
+      </div>
+      <div class="intro-step intro-keys" data-for="keys">
+        <ul>
+          <li><kbd>O</kbd> hold for sun</li>
+          <li><kbd>R</kbd> hold for rain</li>
+          <li><kbd>S</kbd> throw seeds at the mouse</li>
+          <li><kbd>1</kbd>–<kbd>0</kbd> choose a seed</li>
+          <li><kbd>Click</kbd> a plant to see it, or pick it when ripe</li>
+          <li><kbd>C</kbd> cut the plant you clicked</li>
+          <li><kbd>Drag</kbd> to look around</li>
+          <li><kbd>Esc</kbd> pause</li>
+        </ul>
+        <button id="keys-go" type="button">Step outside</button>
+      </div>
     </div>
   </section>
 </body>

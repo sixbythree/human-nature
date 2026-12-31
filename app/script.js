@@ -6,7 +6,7 @@ import { normalize } from "./farm.js";
 import { PLANT_INFO } from "./plant-info.js";
 import * as show from "./show.js";
 import { createCharacter } from "./character.js";
-import { drawPicture, startCard, stopCard, ICONS } from "./hand-art.js";
+import { drawThumbsUp, drawPicture, startCard, stopCard, ICONS } from "./hand-art.js";
 import { createCreatures } from "./creatures.js";
 import { createHelpers, FACES, ROSTER } from "./helpers.js";
 import { createSound } from "./sound.js";
@@ -66,6 +66,9 @@ document.getElementById("sound-badge")?.addEventListener("click", () => {
   soundCheckAt = 0;
 });
 const SHOW = show.SHOW;
+// The everyday game opens inside the cottage, looking out at the garden (#intro). Until you step
+// outside, the garden lives on but only two thumbs up counts.
+let inside = !SHOW;
 
 const canvas = document.getElementById("field");
 const ctx = canvas.getContext("2d");
@@ -151,7 +154,8 @@ function newLandField() {
 // Coins, seeds, fruit and farm locations live in `profile`; the field on screen is the
 // current location's. Guests save in the browser; signed in, it's also saved to your account.
 
-let profile = loadLocal() || newProfile();
+const savedBefore = loadLocal();   // null for a first-time player
+let profile = savedBefore || newProfile();
 let loc = locationById(profile.current);
 let user = null;
 let cloudDirty = false;
@@ -282,6 +286,7 @@ let effects = [];
 let infoPlant = null;
 
 function cursor() {
+  if (inside) return { visible: false };
   if (gestures && gestures.state.cursor.visible) return { ...gestures.state.cursor, hand: true };
   if (input.mouse.inside) return { x: input.mouse.x, y: input.mouse.y, visible: true, hand: false };
   return { visible: false };
@@ -715,6 +720,7 @@ function pick(p, by, name) {
 function onGesture(type, data) {
   // The time-out T works while paused too: it's how the gestures card (and its pause) closes.
   // Two thumbs up: this visitor is done, whatever is open.
+  if (inside) { if (type === "shiftStart" || type === "thumbsUp") stepOutside("camera"); return; }
   if (type === "shiftStart") { if (SHOW) show.shiftStart(); return; }
   // In the photobooth, two thumbs up takes a strip and rock on (🤘) goes back to the garden;
   // nothing else happens there.
@@ -945,7 +951,7 @@ let paused = false;
 let pausedBy = null;   // "admin" (Space / Esc) or "guide" (the gestures card)
 
 function setPaused(on, by = "admin") {
-  if (on === paused || (!SHOW && !$("intro").hidden)) return;
+  if (on === paused || inside) return;
   paused = on;
   pausedBy = on ? by : null;
   if (by === "admin") sound.play(on ? "pause" : "resume");
@@ -964,6 +970,7 @@ window.addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   // Typing in a box (a visitor's name and email): no shortcuts, so Space, D, G… just type.
   if (e.target.closest?.("input, textarea")) return;
+  if (inside) return;
   // B: open or close the photobooth (for testing; visitors find it by hovering on 370 Jay St).
   if (e.key.toLowerCase() === "b" && !e.repeat && SHOW && show.playing()) { if (booth.active()) booth.close(); else booth.open(); e.preventDefault(); return; }
   if (booth.active() && (e.key === "Enter" || e.key === " ")) { booth.shoot(); e.preventDefault(); return; }
@@ -2260,8 +2267,9 @@ function frame(nowMs) {
   env.time += dt;
 
   if (gestures && gestures.state.ready) gestures.update(dt);
-  const playerSun = input.sunKey || (gestures && gestures.state.sun) ? 1 : 0;
-  const praying = !!(gestures && gestures.state.active === "rain");
+  if (inside && gestures) $("intro-thumbs").style.setProperty("--fill", `${Math.round((gestures.state.thumbsProgress || 0) * 100)}%`);
+  const playerSun = !inside && (input.sunKey || (gestures && gestures.state.sun)) ? 1 : 0;
+  const praying = !!(!inside && gestures && gestures.state.active === "rain");
   updateSkyLuck(dt, praying, playerSun);
   const gestureRain = gestures && prayerAnswered ? gestures.state.rain : 0;
   const rainWanted = Math.max(input.rainKey ? 1 : 0, gestureRain);
@@ -2345,7 +2353,7 @@ function frame(nowMs) {
   drawEffects(dt);
   drawPestArrows();
   drawEdgePan();
-  drawGhosts(dt);
+  if (!inside) drawGhosts(dt);
   drawCursor(c, hover);
   updateSeedPoint(dt, c);
   if (!booth.active()) updateDwell(dt, c, hover);
@@ -2463,6 +2471,7 @@ function updateStats() {
     $("gesture-label").textContent = gestures.state.label;
   }
   if (infoPlant) renderInfo();
+  if (inside) renderWelcome(ripe, growing);
 }
 
 function positionInfo() {
@@ -2594,7 +2603,7 @@ function renderInventory() {
 let modal = null;
 
 function openPanel(id) {
-  if (!$("intro").hidden) return;
+  if (inside) return;
   closePanel();
   modal = id;
   $(id).hidden = false;
@@ -2757,7 +2766,7 @@ function renderAccount() {
   b.dataset.signedIn = String(!!user);
   $("intro-signin").hidden = !!user;
   $("intro-signed-in").hidden = !user;
-  $("intro-signed-in").textContent = user ? `Signed in as ${firstName(user)}. Your farm saves to your account.` : "";
+  $("intro-signed-in").textContent = user ? `Signed in as ${firstName(user)}` : "";
   if (!user) setSync("Saved on this browser");
 }
 
@@ -2826,10 +2835,51 @@ renderAccount();
 
 // ---------- start ----------
 
+// ---------- the opening: the cottage window ----------
+// Steps: choose (camera or keyboard) → waking (models load) → ready (two thumbs up), or → keys
+// (what each key does). Then outside.
+function introStep(step) {
+  $("intro").dataset.step = step;
+  if (step !== "choose") $("intro-error").hidden = true;
+}
+function renderWelcome(ripe, growing) {
+  if (!savedBefore && !user) return;
+  const n = (k) => `${k} plant${k === 1 ? " is" : "s are"}`;
+  setText("intro-welcome", ripe ? `Welcome back. ${n(ripe)} ripe.` : growing ? `Welcome back. ${n(growing)} growing.` : "Welcome back. The soil is ready for seeds.");
+}
+function stepOutside(mode) {
+  if (!inside) return;
+  inside = false;
+  document.body.dataset.mode = mode;
+  $("camera").hidden = mode !== "camera";
+  $("intro").dataset.leaving = "true";
+  sound.play("resume");
+  setTimeout(() => {
+    $("intro").hidden = true;
+    if (mode === "keys") { toast("Hold O for the sun and R for rain."); return; }
+    let practiced = false;
+    try { practiced = !!localStorage.getItem(PRACTICED_KEY); } catch { /* blocked */ }
+    if (practiced) toast("Raise both hands up high to bring out the sun."); else practice.start();
+  }, 1300);
+}
+// The keyboard: no camera. If it was starting or on, it's switched off.
+function useKeys() {
+  if (gestures) { gestures.stop(); gestures = null; }
+  introStep("keys");
+  $("keys-go").focus();
+}
+$("start-keys").addEventListener("click", useKeys);
+for (const b of document.querySelectorAll("[data-use-keys]")) b.addEventListener("click", useKeys);
+$("keys-go").addEventListener("click", () => stepOutside("keys"));
+$("intro-go").addEventListener("click", () => stepOutside("camera"));
+drawThumbsUp($("intro-thumbs-pic").getContext("2d"), 100, 85, 42);
+
 $("start-camera").addEventListener("click", async () => {
-  $("intro").hidden = true;
-  $("camera").hidden = false;
-  document.body.dataset.mode = "camera";
+  if (SHOW) {
+    $("intro").hidden = true;
+    $("camera").hidden = false;
+    document.body.dataset.mode = "camera";
+  } else introStep("waking");
   gestures = createGestures({
     // In the show, only the hands of whoever gave two thumbs up are tracked (see gestures.js).
     lockHands: SHOW,
@@ -2838,8 +2888,9 @@ $("start-camera").addEventListener("click", async () => {
     video: $("video"),
     view: () => ({ w: W, h: H }),
     onEvent: onGesture,
-    onStatus: (text) => { $("gesture-label").textContent = text; },
+    onStatus: (text) => { $("gesture-label").textContent = text; if (inside) $("intro-status").textContent = text; },
   });
+  const mine = gestures;   // so a camera given up on (the keyboard chosen meanwhile) is ignored
   if (new URLSearchParams(location.search).has("debug")) window.humanNature = gestures;
   // How far away hands still count: saved from the [ ] keys, else show-config.js, else the default.
   {
@@ -2850,7 +2901,6 @@ $("start-camera").addEventListener("click", async () => {
     if (ref) gestures.setHeightRef(ref);
   }
   try {
-    const sunHint = () => toast("Raise both hands up high to bring out the sun.");
     // The opening screen goes up right away; the models finish loading behind it.
     if (SHOW) show.begin(gestures, {
       onRestart: restartGarden,
@@ -2877,24 +2927,23 @@ $("start-camera").addEventListener("click", async () => {
       },
     });
     await gestures.start();
-    if (!SHOW) {
-      let practiced = false;
-      try { practiced = !!localStorage.getItem(PRACTICED_KEY); } catch { /* blocked */ }
-      if (practiced) sunHint(); else practice.start();
-    }
+    if (inside && gestures === mine) introStep("ready");
   } catch (err) {
+    if (gestures !== mine) return;
     console.error(err);
+    if (inside) {
+      mine.stop();
+      gestures = null;
+      introStep("choose");
+      $("intro-error").textContent = "The camera didn't start. Try again, or use the keyboard.";
+      $("intro-error").hidden = false;
+      return;
+    }
     $("camera").hidden = true;
     document.body.dataset.mode = "keys";
     gestures = null;
     toast("The camera didn't start. You can play with the keyboard.", "bad");
   }
-});
-
-$("start-keys").addEventListener("click", () => {
-  $("intro").hidden = true;
-  document.body.dataset.mode = "keys";
-  toast("Hold O for the sun and R for rain.");
 });
 
 // ---------- where to find us ----------
@@ -3052,7 +3101,7 @@ function nudge(icon, title, sub, tone = "good") {
 function updateNudges(dt) {
   nudges.cooldown = Math.max(0, nudges.cooldown - dt);
   // No "too much rain / sun" warnings during the practice round: they're just trying it out.
-  if (!show.playing() || practice.active()) return;
+  if (!show.playing() || practice.active() || inside) return;
   const w = avgWater();
   const live = field.plants.filter((p) => !p.cut && !p.dead);
   const crops = live.filter((p) => SPECIES[p.species].kind !== "weed" && !p.barren && !p.spent);
