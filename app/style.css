@@ -104,17 +104,6 @@ kbd {
   pointer-events: auto;
 }
 
-.back-link {
-  margin-right: auto;
-  padding: 0.45rem 0.9rem;
-  border-radius: 999px;
-  background: var(--panel);
-  color: var(--text);
-  font-size: 0.8rem;
-  text-decoration: none;
-  backdrop-filter: blur(8px);
-}
-
 .hud-card {
   display: flex;
   align-items: baseline;
@@ -135,33 +124,6 @@ kbd {
   font-size: 0.95rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-}
-
-.hud-water {
-  align-items: center;
-}
-
-.water-bar {
-  position: relative;
-  display: inline-block;
-  width: 5.5rem;
-  height: 0.45rem;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgb(31 42 28 / 10%);
-}
-
-.water-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 50%;
-  border-radius: inherit;
-  background: #4f8fc9;
-  transition: width 300ms var(--ease), background-color 300ms var(--ease);
-}
-
-.water-fill[data-low="true"] {
-  background: var(--bad);
 }
 
 /* Toast */
@@ -758,32 +720,19 @@ button:disabled {
   .farm-card {
     grid-template-columns: 1fr;
   }
-  .sync {
-    display: none;
-  }
 }
 
 /* ---------- Winter Show (the default; ?classic for the old game) ---------- */
 
-body[data-show="true"] .back-link,
-body[data-show="true"] .hud-stat,
+body[data-show="true"] .hud-menu,
 body[data-show="true"] .visit-panel,
 body[data-show="true"] .camera:not([data-mirror="true"]),
 body[data-show="true"] .guide,
-body[data-show="true"] .hud-water,
 body[data-show="true"] #farms-open,
 body[data-show="true"] #market-open,
-body[data-show="true"] #basket-open,
-body[data-show="true"] #account,
-body[data-show="true"] #sync,
-body[data-show="true"] #new-field,
 body[data-show="true"] .seed-chip-count,
 body[data-show="true"] #intro {
   display: none !important;
-}
-
-body:not([data-show="true"]) .gauges {
-  display: none;
 }
 
 body[data-show="true"] .info {
@@ -2044,3 +1993,24 @@ body:has(> #intro[data-leaving="true"]:not([hidden])) > :not(#field, #intro, #vi
   .intro[data-leaving="true"] .intro-leaf { transform: none; }
   .intro[data-leaving="true"] .intro-room { transform: none; transition: opacity 0.6s; }
 }
+
+/* ---------- the everyday game's top bar: gauges left; place, market and menu right ---------- */
+body:not([data-show="true"]) .hud { align-items: flex-start; }
+body:not([data-show="true"]) .gauges { margin-right: auto; }
+.hud-badge { padding: 0.1rem 0.5rem; border-radius: 999px; background: #f2c84b; color: #24331f; font-size: 0.72rem; font-weight: 600; }
+.hud-badge[hidden] { display: none; }
+.hud-menu { position: relative; }
+.hud-menu summary { list-style: none; font-size: 0.95rem; }
+.hud-menu summary::-webkit-details-marker { display: none; }
+.hud-menu summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.hud-menu-list {
+  position: absolute; top: calc(100% + 0.5rem); right: 0; display: grid; min-width: 13rem; padding: 0.5rem;
+  border-radius: 1rem; background: #fdfcf6; box-shadow: 0 16px 40px rgb(40 50 30 / 22%);
+}
+.hud-menu-list > button, .hud-menu-list > a {
+  padding: 0.6rem 0.8rem; border: 0; border-radius: 0.6rem; background: transparent; color: var(--text);
+  font-size: 0.9rem; font-weight: 500; text-align: left; text-decoration: none; transform: none;
+}
+.hud-menu-list > button:hover, .hud-menu-list > a:hover { background: rgb(63 125 58 / 12%); }
+.hud-menu-list .sync { padding: 0 0.8rem 0.5rem; }
+.hud-menu-list > #new-field { color: var(--bad); }

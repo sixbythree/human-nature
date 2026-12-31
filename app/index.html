@@ -23,31 +23,6 @@
   <canvas id="field" aria-label="A field of plants and grass under the sky. Use your body in front of the camera, or the keyboard, to bring sun and rain, sow seeds and cut down weeds."></canvas>
 
   <header class="hud">
-    <a class="back-link" href="https://www.six-hq.com/itp/semester-3/shared-minds/08-body">&larr; Back to the post</a>
-    <button id="farms-open" class="hud-card hud-button" type="button" title="Your farms">
-      <span class="hud-label">Farm</span>
-      <strong id="farm-name" class="hud-value">The Meadow</strong>
-    </button>
-    <button id="market-open" class="hud-card hud-button" type="button" title="Market">
-      <span class="hud-label">Coins</span>
-      <strong id="stat-coins" class="hud-value">0</strong>
-    </button>
-    <button id="basket-open" class="hud-card hud-button" type="button" title="Your fruit (sell it at the market)">
-      <span class="hud-label">Basket</span>
-      <strong id="stat-basket" class="hud-value">0</strong>
-    </button>
-    <div class="hud-card hud-stat">
-      <span class="hud-label">Ripe</span>
-      <strong id="stat-fruit" class="hud-value">0</strong>
-    </div>
-    <div class="hud-card hud-stat">
-      <span class="hud-label">Growing</span>
-      <strong id="stat-growing" class="hud-value">0</strong>
-    </div>
-    <div class="hud-card hud-stat">
-      <span class="hud-label">To cut</span>
-      <strong id="stat-bad" class="hud-value">0</strong>
-    </div>
     <div id="meters" class="gauges">
       <div id="meter-sun" class="gauge" data-state="low">
         <span class="gauge-icon" data-icon="sun"></span>
@@ -60,13 +35,23 @@
         <span id="meter-water-label" class="gauge-label">Good</span>
       </div>
     </div>
-    <div class="hud-card hud-water">
-      <span class="hud-label">Water</span>
-      <span class="water-bar"><span id="water-fill" class="water-fill"></span></span>
-    </div>
-    <button id="account" class="ghost" type="button" data-signed-in="false">Sign in to save</button>
-    <span id="sync" class="sync">Saved on this browser</span>
-    <button id="new-field" class="ghost" type="button">New field</button>
+    <button id="farms-open" class="hud-card hud-button" type="button" title="Travel to your other farms">
+      <strong id="farm-name" class="hud-value">The Meadow</strong>
+    </button>
+    <button id="market-open" class="hud-card hud-button" type="button" title="Sell your fruit">
+      <span>Market</span>
+      <strong class="hud-value"><span id="stat-coins">0</span> <span id="coins-word">coins</span></strong>
+      <span id="stat-basket" class="hud-badge" hidden></span>
+    </button>
+    <details id="menu" class="hud-menu">
+      <summary class="hud-card hud-button">Menu</summary>
+      <div class="hud-menu-list">
+        <button id="account" type="button" data-signed-in="false">Sign in to save</button>
+        <span id="sync" class="sync">Saved on this browser</span>
+        <a class="back-link" href="https://www.six-hq.com/itp/semester-3/shared-minds/08-body">Back to the post</a>
+        <button id="new-field" type="button">Start this garden over</button>
+      </div>
+    </details>
   </header>
 
   <button id="seed-chip" class="seed-chip" type="button" title="Choose a seed: click, press 1–0, or point at it and hold">

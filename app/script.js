@@ -67,7 +67,7 @@ document.getElementById("sound-badge")?.addEventListener("click", () => {
 });
 const SHOW = show.SHOW;
 // The everyday game opens inside the cottage, looking out at the garden (#intro). Until you step
-// outside, the garden lives on but only two thumbs up counts.
+// outside, the garden waits (it sways, but nothing grows or dries) and only two thumbs up counts.
 let inside = !SHOW;
 
 const canvas = document.getElementById("field");
@@ -76,7 +76,12 @@ const $ = (id) => document.getElementById(id);
 
 const WORLD = 3;          // the field is three screens wide
 const MAX_PLANTS = 70;
-const MAX_WEEDS = 14;
+// Weeds: the ITP garden has helpers to pull them; in your own garden you do it all, so there are
+// fewer and they come (and spread) more slowly. Seconds: at least, plus up to.
+const MAX_WEEDS = show.SHOW ? 14 : 5;
+const WEED_EVERY = show.SHOW ? [16, 10] : [50, 30];
+const WEED_SPREAD = show.SHOW ? [25, 15] : [80, 40];
+const weedWait = ([least, more]) => least + Math.random() * more;
 // ?speed=4 makes time in the field pass faster (for testing and demos).
 const SPEED = Math.min(20, Math.max(0.1, Number(new URLSearchParams(location.search).get("speed")) || 1));
 
@@ -106,7 +111,7 @@ const field = {
   camTarget: null,  // where a fist drag wants the view; the view glides toward it
   dragVel: 0,
   dragAt: 0,
-  weedTimer: 16,
+  weedTimer: WEED_EVERY[0],
   milestone: false,
 };
 
@@ -977,7 +982,8 @@ window.addEventListener("keydown", (e) => {
   // Admin pause: Esc, or Space during play (Space on the opening screen skips the wait).
   if (e.key === "Escape" || (SHOW && e.key === " " && !e.repeat && (paused || show.playing()))) {
     e.preventDefault();
-    if (seedPicker.open) closeSeedPicker();
+    if ($("menu").open) $("menu").open = false;
+    else if (seedPicker.open) closeSeedPicker();
     else if (modal) closePanel();
     else setPaused(!paused);
     return;
@@ -1929,7 +1935,7 @@ const creatures = createCreatures({
   camX: () => field.camX,
   worldW: WORLD,
   env,
-  playing: () => show.playing() && (!gestures || gestures.state.bodySeen || gestures.state.handsSeen > 0 || document.body.dataset.mode !== "camera"),
+  playing: () => !inside && show.playing() && (!gestures || gestures.state.bodySeen || gestures.state.handsSeen > 0 || document.body.dataset.mode !== "camera"),
   onPest: (pest) => {
     sound.play("pest");
     const name = SPECIES[pest.plant.species].name.toLowerCase();
@@ -2314,7 +2320,8 @@ function frame(nowMs) {
     if (Math.abs(field.camV) < 0.01) field.camV = 0;
   }
 
-  for (let i = 0; i < Math.ceil(SPEED); i++) simulate((dt * SPEED) / Math.ceil(SPEED));
+  // Nothing grows, dries or gets eaten until you step outside.
+  if (!inside) for (let i = 0; i < Math.ceil(SPEED); i++) simulate((dt * SPEED) / Math.ceil(SPEED));
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   creatures.update(dt);
@@ -2415,7 +2422,7 @@ function simulate(dt) {
       if (p.growth >= 1) {
         p.spreadTimer -= dt;
         if (p.spreadTimer <= 0) {
-          p.spreadTimer = 25 + Math.random() * 15;
+          p.spreadTimer = weedWait(WEED_SPREAD);
           spawnWeed(p.x + (Math.random() - 0.5) * 0.3, p.z + (Math.random() - 0.5) * 0.2, p.species);
         }
       }
@@ -2426,7 +2433,7 @@ function simulate(dt) {
   // New weeds arrive on their own, faster in the rain.
   field.weedTimer -= dt * (1 + env.rain * 1.5);
   if (field.weedTimer <= 0) {
-    field.weedTimer = 16 + Math.random() * 10;
+    field.weedTimer = weedWait(WEED_EVERY);
     const { x, z } = spot(0.06);
     spawnWeed(x, z);
   }
@@ -2455,14 +2462,6 @@ function updateStats() {
   const crops = live.filter((p) => SPECIES[p.species].kind === "crop" && !p.dead);
   const ripe = crops.filter(isRipe).length;
   const growing = crops.filter((p) => !p.barren && !isRipe(p)).length;
-  const bad = live.filter(isBad).length;
-  const water = live.length ? live.reduce((s, p) => s + p.water, 0) / live.length : 0;
-  $("stat-fruit").textContent = ripe;
-  $("stat-coins").textContent = profile.coins;
-  $("stat-growing").textContent = growing;
-  $("stat-bad").textContent = bad;
-  $("water-fill").style.width = `${Math.round(water * 100)}%`;
-  $("water-fill").dataset.low = water < 0.2 ? "true" : "false";
   if (!field.milestone && ripe >= 8) {
     field.milestone = true;
     toast("Eight plants are bearing fruit. The field is thriving.", "good");
@@ -2590,7 +2589,10 @@ function renderInventory() {
   $("seed-count").textContent = `×${profile.seeds[kind]}`;
   $("seed-chip").dataset.empty = profile.seeds[kind] ? "false" : "true";
   $("stat-coins").textContent = profile.coins;
-  $("stat-basket").textContent = CROPS.reduce((n, c) => n + profile.fruit[c], 0);
+  $("coins-word").textContent = profile.coins === 1 ? "coin" : "coins";
+  const basket = CROPS.reduce((n, c) => n + profile.fruit[c], 0);
+  $("stat-basket").hidden = !basket;
+  $("stat-basket").textContent = `${basket} to sell`;
   $("farm-name").textContent = loc.name;
   if (seedPicker.open) renderSeedPicker();
   if (!$("market").hidden) renderMarket();
@@ -2623,7 +2625,6 @@ function closePanel() {
 
 for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", closePanel);
 $("market-open").addEventListener("click", () => openPanel("market"));
-$("basket-open").addEventListener("click", () => openPanel("market"));
 $("farms-open").addEventListener("click", () => openPanel("farms"));
 $("to-farms").addEventListener("click", () => openPanel("farms"));
 
@@ -3153,6 +3154,9 @@ function restartGarden() {
   save();
   toast(HELPERS_SOW ? "Bare ground again. The helpers will start planting." : "Bare ground again. Sow something.");
 }
+
+// The menu closes when you click anywhere else, or choose something in it.
+document.addEventListener("click", (e) => { if ($("menu").open && !e.target.closest("summary")) $("menu").open = false; });
 
 $("new-field").addEventListener("click", () => {
   if (!confirm(`Clear ${loc.name} and start it again? Your coins, seeds and fruit stay.`)) return;
