@@ -128,14 +128,15 @@
     </nav>
     <div class="controls-page" data-page="1">
     <ul class="controls-grid">
-      <li><canvas data-anim="sun"></canvas><strong>Sun</strong><span>Raise both hands up high</span></li>
-      <li><canvas data-anim="rain"></canvas><strong>Rain</strong><span>Put your hands together</span></li>
-      <li class="sow-only"><canvas data-anim="sow"></canvas><strong>Sow</strong><span>Hold up an OK sign</span></li>
-      <li class="sow-only"><canvas data-anim="seeds"></canvas><strong>Choose a seed</strong><span>Point at the Sowing button and hold, then at a seed</span></li>
-      <li><canvas data-anim="pick"></canvas><strong>Pick</strong><span>Point at a plant and hold</span></li>
-      <li><canvas data-anim="cut"></canvas><strong>Cut weeds, shoo bugs</strong><span>Point at a weed, then chop. Chop near a bug to shoo it</span></li>
-      <li><canvas data-anim="look"></canvas><strong>Look around</strong><span>One fist, pull, let go</span></li>
-      <li><canvas data-anim="close"></canvas><strong>Close a card</strong><span>Close your pointing hand into a fist</span></li>
+      <li><canvas data-anim="sun"></canvas><kbd class="card-key">O</kbd><strong>Sun</strong><span class="by-hand">Raise both hands up high</span><span class="by-key">Hold it down</span></li>
+      <li><canvas data-anim="rain"></canvas><kbd class="card-key">R</kbd><strong>Rain</strong><span class="by-hand">Put your hands together</span><span class="by-key">Hold it down</span></li>
+      <li class="sow-only"><canvas data-anim="sow"></canvas><kbd class="card-key">S</kbd><strong>Sow</strong><span class="by-hand">Hold up an OK sign</span><span class="by-key">Throw seeds at the mouse</span></li>
+      <li class="sow-only"><canvas data-anim="seeds"></canvas><kbd class="card-key">1–0</kbd><strong>Choose a seed</strong><span class="by-hand">Point at the Sowing button and hold, then at a seed</span><span class="by-key">Or click the Sowing button</span></li>
+      <li><canvas data-anim="pick"></canvas><kbd class="card-key">Click</kbd><strong>Pick</strong><span class="by-hand">Point at a plant and hold</span><span class="by-key">See a plant. Click a ripe one to pick it</span></li>
+      <li><canvas data-anim="cut"></canvas><kbd class="card-key">C</kbd><strong>Cut weeds, shoo bugs</strong><span class="by-hand">Point at a weed, then chop. Chop near a bug to shoo it</span><span class="by-key">Cut the plant you clicked, or shoo a bug</span></li>
+      <li><canvas data-anim="look"></canvas><kbd class="card-key">Drag</kbd><strong>Look around</strong><span class="by-hand">One fist, pull, let go</span><span class="by-key">Drag the field left or right</span></li>
+      <li class="solo-only by-key"><kbd class="card-key">B</kbd><strong>Plant book</strong><span>Read about the plants you've found</span></li>
+      <li class="by-hand"><canvas data-anim="close"></canvas><strong>Close a card</strong><span>Close your pointing hand into a fist</span></li>
     </ul>
     </div>
     <div class="controls-page" data-page="2" hidden>
@@ -145,9 +146,13 @@
     <div class="controls-timer" aria-hidden="true"><b id="controls-timer-fill"></b></div>
     <div class="controls-bottom">
     <ul class="controls-foot">
-      <li><canvas data-anim="fist"></canvas><span><strong>Fist</strong>back to the garden</span></li>
+      <li class="by-hand"><canvas data-anim="fist"></canvas><span><strong>Fist</strong>back to the garden</span></li>
       <li class="show-only"><canvas data-anim="rock"></canvas><span><strong>To leave</strong>rock on 🤘 and hold it</span></li>
     </ul>
+    <div class="controls-actions solo-only">
+      <button id="practice-again" class="secondary camera-only" type="button">Practice again</button>
+      <button id="controls-close" type="button">Back to the garden</button>
+    </div>
     <div id="controls-contact" class="controls-contact" hidden><div id="controls-qr"></div><span>Scan to see every gardener and their garden</span></div>
     </div>
   </section>
@@ -166,20 +171,7 @@
     </div>
   </aside>
 
-  <section id="guide" class="guide" data-open="false" aria-label="Gestures">
-    <button id="guide-toggle" class="guide-toggle" type="button" aria-expanded="false" aria-controls="guide-list">Gestures</button>
-    <ul id="guide-list" class="guide-list">
-      <li><strong>Sun</strong> Raise both hands up high (or stretch your arms out wide) <kbd>O</kbd></li>
-      <li><strong>Rain</strong> Praying hands: palms together in front of your chest <kbd>R</kbd></li>
-      <li><strong>Seeds</strong> Hold an OK sign over the field (thumb and index touching, other fingers up): seeds fall from your fingers <kbd>S</kbd></li>
-      <li><strong>Cut</strong> Pinch a plant, then karate chop: swing one flat hand down fast <kbd>C</kbd></li>
-      <li><strong>Look</strong> Close one fist and pull <kbd>drag</kbd></li>
-      <li><strong>Name / pick</strong> Point at a plant and hold, or pinch it (thumb and index touching, other fingers folded) to see what it is and pick ripe fruit; pinch empty ground or move away to close <kbd>click</kbd></li>
-      <li><strong>Choose seeds</strong> Point at the Sowing button at the bottom and hold, then point at a seed and hold <kbd>1–0</kbd></li>
-      <li><strong>See them all</strong> Hold up a peace sign <kbd>G</kbd></li>
-      <li class="camera-only"><button id="practice-again" class="ghost" type="button">Practice again</button></li>
-    </ul>
-  </section>
+  <button id="guide-toggle" class="guide-toggle" type="button" title="How to play (G, or hold up a peace sign)">How to play</button>
 
   <!-- The plant card (option C of the plant card mockups, with A's sun and rain clocks):
        a square photo with the name over it, then what it still needs, a line about it, and

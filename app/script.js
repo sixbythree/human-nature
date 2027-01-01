@@ -3056,7 +3056,8 @@ function openControls(seconds = CONTROLS_FOR, title) {
   $("controls").hidden = false;
   startCard($("controls"));
   if (!paused) setPaused(true, "guide");
-  closeControlsIn(seconds);
+  // On the keyboard the card waits for you; with the camera it goes away by itself.
+  if (SHOW || document.body.dataset.mode === "camera") closeControlsIn(seconds);
 }
 function closeControls() {
   clearTimeout(controlsTimer);
@@ -3237,16 +3238,12 @@ $("new-field").addEventListener("click", () => {
   toast("Bare ground again. Sow something.");
 });
 
-$("guide-toggle").addEventListener("click", () => {
-  const g = $("guide");
-  const open = g.dataset.open !== "true";
-  g.dataset.open = String(open);
-  $("guide-toggle").setAttribute("aria-expanded", String(open));
-});
+$("guide-toggle").addEventListener("click", () => toggleControls());
+$("controls-close").addEventListener("click", closeControls);
 
 $("practice-again").addEventListener("click", () => {
   if (!gestures?.state.ready || practice.active()) return;
-  $("guide-toggle").click();
+  closeControls();
   hideInfo();
   practice.start();
 });

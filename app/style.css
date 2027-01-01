@@ -251,66 +251,19 @@ kbd {
   background: #4f8fc9;
 }
 
-/* Gesture guide */
+/* How to play: opens the picture card */
 
-.guide {
+.guide-toggle {
   position: fixed;
   right: 0.9rem;
   bottom: 0.9rem;
-  max-width: 19rem;
   z-index: 3;
-  text-align: right;
-}
-
-.guide-toggle {
   border-color: var(--line);
   background: var(--panel);
   color: var(--text);
   backdrop-filter: blur(8px);
   padding: 0.45rem 0.9rem;
   font-size: 0.8rem;
-}
-
-.guide-list {
-  display: none;
-  margin: 0 0 0.5rem;
-  padding: 0.8rem 1rem;
-  border-radius: 14px;
-  background: var(--panel);
-  backdrop-filter: blur(8px);
-  list-style: none;
-  text-align: left;
-  font-size: 0.82rem;
-  line-height: 1.45;
-}
-
-.guide[data-open="true"] .guide-list {
-  display: block;
-}
-
-.guide {
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: flex-end;
-}
-
-.guide-list li + li {
-  margin-top: 0.45rem;
-}
-
-.guide-list strong {
-  display: block;
-  font-family: "Caveat", cursive;
-  font-size: 1.15rem;
-  line-height: 1;
-}
-
-.guide-list kbd {
-  margin-left: 0.25rem;
-}
-
-body[data-mode="camera"] .guide-list kbd {
-  display: none;
 }
 
 /* Plant card */
@@ -727,7 +680,7 @@ button:disabled {
 body[data-show="true"] .hud-menu,
 body[data-show="true"] .visit-panel,
 body[data-show="true"] .camera:not([data-mirror="true"]),
-body[data-show="true"] .guide,
+body[data-show="true"] .guide-toggle,
 body[data-show="true"] #farms-open,
 body[data-show="true"] #market-open,
 body[data-show="true"] #book-open,
@@ -2063,3 +2016,21 @@ body:not([data-show="true"]) .gauges { margin-right: auto; }
 }
 body[data-mode="camera"] .book .keys-only,
 body:not([data-mode="camera"]) .book .gesture-only { display: none; }
+
+/* The how-to-play card shows hands to camera players and keys to keyboard players. */
+body[data-mode="camera"] .controls .by-key,
+body[data-mode="camera"] .controls .card-key,
+body[data-show="true"] .controls .by-key,
+body[data-show="true"] .controls .card-key,
+body:not([data-mode="camera"], [data-show="true"]) .controls .by-hand,
+body:not([data-mode="camera"], [data-show="true"]) .controls canvas,
+body:not([data-mode="camera"], [data-show="true"]) .controls-timer { display: none; }
+.card-key { display: grid; place-items: center; min-width: 3.4rem; height: 3.4rem; margin: 0.4rem auto 0.6rem; padding: 0 0.9rem; font-size: 1.3rem; }
+.controls-actions { display: flex; flex: 1; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.6rem; }
+body:not([data-mode="camera"], [data-show="true"]) .controls-foot { display: none; }
+@media (max-width: 640px) {
+  body:not([data-show="true"]) .controls { padding-left: 1rem; padding-right: 1rem; }
+  body:not([data-show="true"]) .controls-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body:not([data-show="true"]) .controls-bottom { flex-wrap: wrap; }
+  .card-key { height: 2.4rem; min-width: 2.4rem; margin: 0.1rem auto 0.3rem; font-size: 1rem; }
+}
