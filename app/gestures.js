@@ -896,7 +896,8 @@ export function createGestures({ video, onEvent: deliver, onStatus, view, lockHa
     const peaceUp = active !== "drag" && tracked.some((tr) => t - tr.t < keep(0.25) && !tr.lost && tr.peace);
     const timeout = checkT() || peaceUp;
     if (timeout) {
-      tTime += dt;
+      // Once it has fired, holding on longer doesn't count: it would take as long again to reset.
+      if (!tFired) tTime += dt;
       if (tTime > (peaceUp ? TUNING.peaceHold : TUNING.tHold) && !tFired) {
         tFired = true;
         if (active === "drag") endDrag(t);

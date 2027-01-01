@@ -4,6 +4,7 @@ import { PRICES, FRUIT_NAMES, LOCATIONS, locationById, newProfile, packPlants, u
 import { sceneFor } from "./scenery.js";
 import { normalize } from "./farm.js";
 import { PLANT_INFO } from "./plant-info.js";
+import * as book from "./book.js";
 import * as show from "./show.js";
 import { createCharacter } from "./character.js";
 import { drawThumbsUp, drawPicture, startCard, stopCard, ICONS } from "./hand-art.js";
@@ -476,13 +477,32 @@ function chop(sx) {
     for (const q of more) q.cut = { t: -Math.random() * 0.3, dir: Math.random() < 0.5 ? -1 : 1 };
     toast(more.length ? `You cleared ${more.length + 1} dead plants.` : `You cleared a dead ${sp.name.toLowerCase()}.`, "good");
   }
-  else if (sp.kind === "weed") toast(`You cut down ${a(sp.name.toLowerCase())}. Good.`, "good");
+  else if (sp.kind === "weed") toast(`You cut down ${a(sp.name.toLowerCase())}. Good.${bookDone(p.species, 1)}`, "good");
   else if (p.barren) toast(`You cut down ${a(sp.name.toLowerCase())} that never fruited. Good.`, "good");
   else if (p.spent) toast(`You cleared ${a(sp.name.toLowerCase())} that had given all its fruit. Good.`, "good");
   else toast(`You cut down a healthy ${sp.name.toLowerCase()}.`, "bad");
 }
 
+// The plant book: opening a plant's card finds its page; picking it (or cutting a weed) fills
+// it in. bookDone returns the line to add to that moment's message, the first time.
+function bookMeet(species) {
+  if (SHOW || !book.meet(profile, species)) return;
+  book.choose(species);
+  toast(`${SPECIES[species].name}: a new page in your plant book.`, "good");
+  renderInventory();
+  save();
+}
+function bookDone(species, count) {
+  if (SHOW) return "";
+  const first = book.complete(profile, species, count);
+  if (first) book.choose(species);
+  renderInventory();
+  save();
+  return first ? " Its page in your plant book is complete." : "";
+}
+
 function showInfo(p) {
+  bookMeet(p.species);
   if (p !== infoPlant) sound.play("select");
   infoPlant = p;
   lastSelected = p;
@@ -530,7 +550,8 @@ function renderInfo() {
   setText("info-credit", photo ? `Photo: ${photo.credit.replace(/, uploaded by .*/, "").replace(/^\(c\) /, "")} · iNaturalist` : "");
 
   const bug = creatures.pests.find((x) => x.plant === p);
-  const status = bug ? `A ${bug.kind} is eating it! Karate chop to shoo it.` : `${d.status} ${d.water}`.trim();
+  const waiting = !SHOW && !p.dead && p.water < RULES.wiltAfter;
+  const status = bug ? `A ${bug.kind} is eating it! Karate chop to shoo it.` : `${d.status} ${waiting ? "It's thirsty, and waiting for rain." : d.water}`.trim();
   setText("info-status", status).dataset.tone = bug ? "bad" : "";
   renderClocks(p);
   setText("info-about", d.about);
@@ -713,11 +734,12 @@ function pick(p, by, name) {
   show.harvest(p.species, got.count, got.seeds);
   const s = plantScreen(p);
   const names = FRUIT_NAMES[p.species];
+  const page = bookDone(p.species, got.count);
   effects.push({ type: "float", x: s.x, y: s.top, t: 0, life: 1.4, text: `+${got.count} ${got.count === 1 ? names[0] : names[1]}`, color: sp.fruit.ripe });
   sound.play(by === "helper" ? "helperPick" : "pick");
   if (by === "helper") tally.helperPicked += got.count; else tally.picked += got.count;
   const who = by === "helper" ? `${name || "A garden helper"} picked` : "You picked";
-  toast(`${who} ${got.count} ${got.count === 1 ? names[0] : names[1]} and got ${got.seeds} ${sp.name.toLowerCase()} seeds back.${got.spent ? " That was its last harvest." : ""}`, "good");
+  toast(`${who} ${got.count} ${got.count === 1 ? names[0] : names[1]} and got ${got.seeds} ${sp.name.toLowerCase()} seeds back.${got.spent ? " That was its last harvest." : ""}${page}`, "good");
   renderInventory();
   save();
 }
@@ -733,6 +755,8 @@ function onGesture(type, data) {
     if (type === "thumbsUp") { if (data?.by === "hand") booth.close(); else booth.shoot(); }
     return;
   }
+  // The plant book is open: pointing turns its pages (updateSeedPoint) and a fist closes it.
+  if (modal === "book") { if (type === "fistOn" && performance.now() - bookOpenedAt > 800) closePanel(); return; }
   // Thumbs up ends the visit, but not during the practice round (it's for learning).
   if (type === "thumbsUp") { if (SHOW && show.playing() && !practice.active()) { closeControls(); hideInfo(); show.end(); } return; }
   // In practice, the T step ticks off and opens the guide card, so they see what the T does.
@@ -988,6 +1012,9 @@ window.addEventListener("keydown", (e) => {
     else setPaused(!paused);
     return;
   }
+  // B: open or close the plant book; the arrow keys turn its pages.
+  if (!SHOW && e.key.toLowerCase() === "b" && !e.repeat && !paused && (!modal || modal === "book")) { if (modal) closePanel(); else openPanel("book"); e.preventDefault(); return; }
+  if (modal === "book" && /^Arrow(Left|Right)$/.test(e.key)) { book.step(profile, e.key === "ArrowLeft" ? -1 : 1); showBookPage(); e.preventDefault(); return; }
   if (modal) return;
   if (/^[0-9]$/.test(e.key) && !paused && CROPS[(Number(e.key) + 9) % 10]) { chooseSeed(CROPS[(Number(e.key) + 9) % 10]); if (seedPicker.open) closeSeedPicker(); e.preventDefault(); return; }
   if (e.key.toLowerCase() === "m" && !e.repeat && gestures) { setMirror(!mirrorOn); e.preventDefault(); return; }
@@ -2264,6 +2291,12 @@ function frame(nowMs) {
     // Frozen: the last picture stays on screen and nothing grows or dries. While the gestures
     // card holds the pause, the camera is still read, so a T can close it.
     if (paused && pausedBy === "guide" && gestures && gestures.state.ready) gestures.update(Math.min(0.1, (nowMs - last) / 1000));
+    // The plant book is read by pointing, so the camera is still read there too.
+    if (modal === "book" && !paused && gestures && gestures.state.ready) {
+      const dt = Math.min(0.1, (nowMs - last) / 1000);
+      gestures.update(dt);
+      if (modal === "book") { const c = cursor(); updateSeedPoint(dt, c); moveBookPointer(c, dt); }
+    }
     last = nowMs;
     requestAnimationFrame(frame);
     return;
@@ -2291,7 +2324,8 @@ function frame(nowMs) {
   gust = Math.max(0, gust - dt * 0.8);
   env.wind = 0.3 + env.rain * 0.7 + gust;
   updateWeather(dt);
-  env.dryMul = loc.dry;
+  env.dryMul = loc.dry * DRY_PACE;
+  env.patient = !SHOW;
   env.growMul = loc.grow;
 
   // Fist drag: ease toward the target while the fist is closed (releaseDrag lets it go).
@@ -2397,6 +2431,8 @@ function frame(nowMs) {
 
 const DEAD_SEEDLING_FOR = 10;   // seconds before a dead seedling crumbles away (faster in rain)
 const DEAD_PLANT_FOR = 30;      // ...and a dead grown plant
+// The everyday game is calm: the ground dries half as fast, and thirsty plants wait for rain.
+const DRY_PACE = SHOW ? 1 : 0.5;
 function simulate(dt) {
   for (const p of field.plants) {
     if (p.cut) { p.cut.t += dt; continue; }
@@ -2417,7 +2453,7 @@ function simulate(dt) {
     if (sp.kind === "weed" && !p.dead && p.growth > 0.5) {
       for (const q of field.plants) {
         if (q === p || q.cut || Math.abs(q.x - p.x) > 0.22 || Math.abs(q.z - p.z) > 0.2) continue;
-        q.water = Math.max(0, q.water - dt * RULES.weedThirst * p.growth);
+        q.water = Math.max(0, q.water - dt * RULES.weedThirst * DRY_PACE * p.growth);
       }
       if (p.growth >= 1) {
         p.spreadTimer -= dt;
@@ -2540,11 +2576,13 @@ const SEED_AWAY = 6;
 const seedPoint = { el: null, t: 0, lost: 0, away: 0 };
 function seedTarget(x, y) {
   const near = (el, pad) => { const r = el.getBoundingClientRect(); return x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad; };
-  if (!seedPicker.open) return near($("seed-chip"), 16) ? $("seed-chip") : null;
-  if (!near($("seed-cards"), 24)) return null;
+  const reading = modal === "book";
+  if (!reading && !seedPicker.open) return near($("seed-chip"), 16) ? $("seed-chip") : near($("book-open"), 12) && !practice.active() ? $("book-open") : null;
+  const list = reading ? $("book-tiles") : $("seed-cards");
+  if (!near(list, reading ? 6 : 24)) return null;
   // The nearest seed, so the gaps between them count too.
   const off = (el) => { const r = el.getBoundingClientRect(); return Math.hypot(x - (r.left + r.right) / 2, y - (r.top + r.bottom) / 2); };
-  return [...$("seed-cards").children].reduce((a, b) => (off(b) < off(a) ? b : a));
+  return [...list.children].reduce((a, b) => (off(b) < off(a) ? b : a));
 }
 function updateSeedPoint(dt, c) {
   if (HELPERS_SOW || !gestures) return;
@@ -2568,6 +2606,8 @@ function updateSeedPoint(dt, c) {
   el.style.setProperty("--fill", `${Math.min(100, (seedPoint.t / SEED_POINT_TIME) * 100)}%`);
   if (seedPoint.t < SEED_POINT_TIME) return;
   if (el === $("seed-chip")) { sound.play("seedsOpen"); hideInfo(); seedPoint.away = 0; openSeedPicker("gesture"); }
+  else if (el === $("book-open")) openPanel("book");
+  else if (el.dataset.species) { sound.play("select"); book.choose(el.dataset.species); showBookPage(); }
   else { sound.play("seedsDone"); chooseSeed(el.dataset.seed); closeSeedPicker(); }
 }
 
@@ -2594,6 +2634,7 @@ function renderInventory() {
   $("stat-basket").hidden = !basket;
   $("stat-basket").textContent = `${basket} to sell`;
   $("farm-name").textContent = loc.name;
+  $("book-found").textContent = `${book.found(profile)}/${book.pages(profile).length}`;
   if (seedPicker.open) renderSeedPicker();
   if (!$("market").hidden) renderMarket();
   if (!$("farms").hidden) renderFarms();
@@ -2613,6 +2654,13 @@ function openPanel(id) {
   input.rainKey = false;
   if (id === "market") renderMarket();
   if (id === "farms") renderFarms();
+  if (id === "book") {
+    closeSeedPicker();
+    hideInfo();
+    bookOpenedAt = performance.now();
+    book.render(profile, FAMILY_FACTS, FRUIT_NAMES);
+    sound.play("seedsOpen");
+  }
   save();
 }
 
@@ -2624,6 +2672,29 @@ function closePanel() {
 }
 
 for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", closePanel);
+
+// The plant book. With the camera, a dot shows where you're pointing (the garden's own pointer
+// is behind the book, on the frozen picture).
+let bookOpenedAt = 0;
+const showBookPage = () => book.renderPage(profile, FAMILY_FACTS, FRUIT_NAMES);
+function moveBookPointer(c, dt) {
+  const el = $("book-pointer");
+  el.hidden = !(c.visible && c.hand);
+  if (!el.hidden) el.style.transform = `translate(${c.x * W}px, ${c.y * H}px)`;
+  // Pointing low on a long page reads on; pointing high goes back up.
+  const page = $("book-page");
+  const r = page.getBoundingClientRect();
+  if (el.hidden || c.pose !== "point" || c.x * W < r.left || c.x * W > r.right) return;
+  const k = (c.y * H - r.top) / r.height;
+  const way = k > 0.7 && k < 1.2 ? 1 : k < 0.25 && k > -0.2 ? -1 : 0;
+  if (way) page.scrollTop += Math.round(way * dt * 220) || way;
+}
+$("book-open").addEventListener("click", () => openPanel("book"));
+$("book-tiles").addEventListener("click", (e) => {
+  const b = e.target.closest(".book-tile");
+  if (b) { book.choose(b.dataset.species); showBookPage(); }
+});
+
 $("market-open").addEventListener("click", () => openPanel("market"));
 $("farms-open").addEventListener("click", () => openPanel("farms"));
 $("to-farms").addEventListener("click", () => openPanel("farms"));

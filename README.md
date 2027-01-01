@@ -22,7 +22,7 @@ npx serve .          # or: python3 -m http.server
 # open http://localhost:3000/app/
 ```
 
-There's no camera? Choose **Use the keyboard**. Hold `O` for sun, `R` for rain, `S` throws seeds at the mouse, click a plant to select or pick it, `C` cuts it, `1`–`0` choose a seed, drag to look around, `Esc` pauses, `M` shows the webcam in the corner.
+There's no camera? Choose **Use the keyboard**. Hold `O` for sun, `R` for rain, `S` throws seeds at the mouse, click a plant to select or pick it, `C` cuts it, `1`–`0` choose a seed, `B` opens the plant book, drag to look around, `Esc` pauses, `M` shows the webcam in the corner.
 
 ## Stack
 

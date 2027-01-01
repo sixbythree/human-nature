@@ -190,6 +190,8 @@ export function harvest(p) {
 }
 
 // One step of the simulation for one plant. Returns an event name or null.
+// env.patient (the everyday game): a dry plant droops and waits for rain. It doesn't die, and
+// the wait doesn't make it more likely to grow up without fruit.
 export function stepPlant(p, dt, env) {
   const sp = SPECIES[p.species];
   if (p.cut) return null;
@@ -207,7 +209,7 @@ export function stepPlant(p, dt, env) {
 
   if (p.dead) return null;
 
-  if (p.water <= 0) {
+  if (p.water <= 0 && !env.patient) {
     p.dryTime += dt;
     if (p.dryTime > RULES.dieSeconds) {
       p.dead = true;
@@ -218,7 +220,7 @@ export function stepPlant(p, dt, env) {
   }
 
   const thirsty = p.water < RULES.wiltAfter;
-  if (thirsty && p.growth < 1) p.thirstTime += dt;
+  if (thirsty && p.growth < 1 && !env.patient) p.thirstTime += dt;
 
   if (sp.kind === "weed") {
     // Weeds don't wait for the sun.

@@ -43,6 +43,10 @@
       <strong class="hud-value"><span id="stat-coins">0</span> <span id="coins-word">coins</span></strong>
       <span id="stat-basket" class="hud-badge" hidden></span>
     </button>
+    <button id="book-open" class="hud-card hud-button" type="button" title="Your plant book: click, press B, or point at it and hold">
+      <span>Plant book</span>
+      <strong id="book-found" class="hud-value">0/16</strong>
+    </button>
     <details id="menu" class="hud-menu">
       <summary class="hud-card hud-button">Menu</summary>
       <div class="hud-menu-list">
@@ -81,6 +85,19 @@
         <button id="to-farms" class="secondary" type="button">See farms</button>
       </div>
     </div>
+  </section>
+
+  <section id="book" class="overlay" aria-labelledby="book-title" hidden>
+    <div class="book">
+      <button class="panel-close" type="button" data-close aria-label="Close">&times;</button>
+      <div class="book-left">
+        <h2 id="book-title">Plant book</h2>
+        <p class="fine"><span id="book-count"></span>. <span class="gesture-only">Point at a plant and hold to read its page; point low on the page to read on. Make a fist to close.</span><span class="keys-only">Click a plant, or use the arrow keys.</span></p>
+        <div id="book-tiles" class="book-tiles"></div>
+      </div>
+      <article id="book-page" class="book-page" aria-live="polite" tabindex="0" aria-label="Plant page"></article>
+    </div>
+    <span id="book-pointer" class="book-pointer" hidden></span>
   </section>
 
   <section id="farms" class="overlay" aria-labelledby="farms-title" hidden>

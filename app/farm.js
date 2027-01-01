@@ -57,6 +57,7 @@ export function newProfile() {
     farms: {},
     harvests: 0,
     sold: 0,
+    book: {},   // the plant book's pages (see book.js)
   };
 }
 
@@ -76,6 +77,15 @@ export function normalize(p) {
   if (!out.owned.includes("meadow")) out.owned.unshift("meadow");
   if (!out.owned.includes(out.current)) out.current = "meadow";
   if (!CROPS.includes(out.selectedSeed)) out.selectedSeed = "tomato";
+  // The plant book. A save from before it had one starts with the fruit still in its
+  // basket and the plants that have been picked before.
+  const book = p?.book && typeof p.book === "object" ? p.book : null;
+  const picked = new Set(book ? [] : Object.values(p?.farms || {}).flatMap((f) => (f?.plants || []).filter((q) => q?.harvests > 0).map((q) => q.species)));
+  out.book = {};
+  for (const s of Object.keys(SPECIES)) {
+    const e = book ? book[s] : out.fruit[s] > 0 || picked.has(s) ? { met: true, done: true, count: out.fruit[s] } : null;
+    if (e?.met) out.book[s] = { met: true, done: !!e.done, count: Math.max(0, Math.floor(Number(e.count) || 0)) };
+  }
   out.farms = out.farms && typeof out.farms === "object" ? out.farms : {};
   return out;
 }
